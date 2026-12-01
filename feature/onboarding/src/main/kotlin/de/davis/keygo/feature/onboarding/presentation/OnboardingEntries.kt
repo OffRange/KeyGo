@@ -1,18 +1,19 @@
 package de.davis.keygo.feature.onboarding.presentation
 
+import de.davis.keygo.core.ui.navigation.PendingLink
 import androidx.navigation3.runtime.EntryProviderScope
 import androidx.navigation3.runtime.NavKey
 import kotlinx.serialization.Serializable
 
 fun EntryProviderScope<NavKey>.onboardingEntries(
     metadata: Map<String, Any> = emptyMap(),
-    onSuccess: (String?) -> Unit,
+    onSuccess: () -> Unit,
 ) {
     entry<OnboardingRoute>(metadata = metadata) { route ->
-        OnboardingScreen(route = route, onSuccess = { onSuccess(route.uri) })
+        OnboardingScreen(route = route, onSuccess = onSuccess)
     }
 }
 
-/** The import travels whole: back stack keys are saved with kotlinx.serialization. */
+/** [pending] names a deep link waiting under first run, so the welcome can mention it. */
 @Serializable
-data class OnboardingRoute(val uri: String? = null) : NavKey
+data class OnboardingRoute(val pending: PendingLink? = null) : NavKey

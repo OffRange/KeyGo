@@ -19,6 +19,7 @@ import de.davis.keygo.core.security.crypto.FakeKeyStoreManager
 import de.davis.keygo.core.security.domain.model.CryptographicMode
 import de.davis.keygo.core.security.domain.model.CipherKeyId
 import de.davis.keygo.core.ui.model.UiFieldError
+import de.davis.keygo.core.ui.navigation.PendingLink
 import de.davis.keygo.core.util.isSuccess
 import de.davis.keygo.feature.auth.presentation.model.AuthState
 import de.davis.keygo.feature.auth.presentation.model.AuthUIEvent
@@ -184,6 +185,16 @@ class AuthViewModelTest {
         assertTrue(createAllAccesses(ACCOUNT_PASSWORD, withBiometrics = withBiometrics).isSuccess())
         session.endSession()
         biometricCrypto.prompts.clear()
+    }
+
+    @Test
+    fun `a gate holding back an import says so`() = runTest(dispatcher) {
+        assertTrue(viewModel(authRoute = AuthRoute(pending = PendingLink.TotpImport)).hasPendingTotpImport)
+    }
+
+    @Test
+    fun `a plain gate mentions no import`() = runTest(dispatcher) {
+        assertFalse(viewModel().hasPendingTotpImport)
     }
 
     @Test

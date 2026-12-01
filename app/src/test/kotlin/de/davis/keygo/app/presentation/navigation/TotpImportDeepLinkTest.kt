@@ -3,7 +3,7 @@ package de.davis.keygo.app.presentation.navigation
 import androidx.core.net.toUri
 import androidx.navigation3.runtime.deeplink.DeepLinkRequest
 import de.davis.keygo.feature.totp.presentation.TotpImportDeepLinkMatcher
-import de.davis.keygo.feature.totp.presentation.TotpImportRedirect
+import de.davis.keygo.feature.totp.presentation.SelectItemForTotpRoute
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
@@ -12,26 +12,26 @@ import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 
-/** An `otpauth://` link has to reach the import gate whole: label and query parameters intact. */
+/** An `otpauth://` link has to reach the import picker whole: label and query parameters intact. */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
 class TotpImportDeepLinkTest {
 
-    private fun match(uri: String): TotpImportRedirect? =
+    private fun match(uri: String): SelectItemForTotpRoute? =
         TotpImportDeepLinkMatcher.match(DeepLinkRequest(uri.toUri()))?.key
 
     @Test
     fun `a single query parameter round trips`() {
         val key = assertNotNull(match("otpauth://totp/Example:me@example.com?secret=ABC"))
 
-        assertEquals("otpauth://totp/Example:me@example.com?secret=ABC", key.uri)
+        assertEquals("otpauth://totp/Example:me@example.com?secret=ABC", key.totpUri)
     }
 
     @Test
     fun `every query parameter survives, not just the ones we know about`() {
         val key = assertNotNull(match(DEEP_LINK_URI))
 
-        assertEquals(DEEP_LINK_URI, key.uri)
+        assertEquals(DEEP_LINK_URI, key.totpUri)
     }
 
     /**
@@ -42,7 +42,7 @@ class TotpImportDeepLinkTest {
     fun `a percent encoded label is passed on still encoded`() {
         val key = assertNotNull(match("otpauth://totp/GitHub%3Ame%40github.com?secret=ABC"))
 
-        assertEquals("otpauth://totp/GitHub%3Ame%40github.com?secret=ABC", key.uri)
+        assertEquals("otpauth://totp/GitHub%3Ame%40github.com?secret=ABC", key.totpUri)
     }
 
     /**
@@ -53,14 +53,14 @@ class TotpImportDeepLinkTest {
     fun `an escaped delimiter stays escaped instead of becoming a real one`() {
         val key = assertNotNull(match("otpauth://totp/Acme%23EU:me@acme.com?secret=ABC"))
 
-        assertEquals("otpauth://totp/Acme%23EU:me@acme.com?secret=ABC", key.uri)
+        assertEquals("otpauth://totp/Acme%23EU:me@acme.com?secret=ABC", key.totpUri)
     }
 
     @Test
     fun `an escaped ampersand in a query value does not split the query`() {
         val key = assertNotNull(match("otpauth://totp/Example?secret=ABC&issuer=A%26B"))
 
-        assertEquals("otpauth://totp/Example?secret=ABC&issuer=A%26B", key.uri)
+        assertEquals("otpauth://totp/Example?secret=ABC&issuer=A%26B", key.totpUri)
     }
 
     /** A bare "+" is a space to the parser, so one that arrived escaped has to stay escaped. */
@@ -68,28 +68,32 @@ class TotpImportDeepLinkTest {
     fun `an escaped plus in a query value does not become a space`() {
         val key = assertNotNull(match("otpauth://totp/Example?secret=ABC&issuer=A%2BB"))
 
-        assertEquals("otpauth://totp/Example?secret=ABC&issuer=A%2BB", key.uri)
+        assertEquals("otpauth://totp/Example?secret=ABC&issuer=A%2BB", key.totpUri)
     }
 
+    /**
+     * An incomplete link still opens the picker, carrying the link as it arrived, so the picker's
+     * own parse reports it after the unlock instead of the app opening as if nothing was sent.
+     */
     @Test
-    fun `a link with no query carries nothing to import`() {
+    fun `a link with no query is passed on as it arrived, for the picker to reject`() {
         val key = assertNotNull(match("otpauth://totp/Example:me@example.com"))
 
-        assertNull(key.uri)
+        assertEquals("otpauth://totp/Example:me@example.com", key.totpUri)
     }
 
     @Test
-    fun `a link with no label carries nothing to import`() {
+    fun `a link with no label is passed on as it arrived, for the picker to reject`() {
         val key = assertNotNull(match("otpauth://totp?secret=ABC"))
 
-        assertNull(key.uri)
+        assertEquals("otpauth://totp?secret=ABC", key.totpUri)
     }
 
     @Test
     fun `the scheme and host are matched without regard to case`() {
         val key = assertNotNull(match("OTPAUTH://TOTP/Example?secret=ABC"))
 
-        assertEquals("otpauth://totp/Example?secret=ABC", key.uri)
+        assertEquals("otpauth://totp/Example?secret=ABC", key.totpUri)
     }
 
     @Test

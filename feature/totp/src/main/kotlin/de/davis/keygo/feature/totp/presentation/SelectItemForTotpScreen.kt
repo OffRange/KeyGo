@@ -2,6 +2,7 @@ package de.davis.keygo.feature.totp.presentation
 
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
@@ -21,6 +22,7 @@ import de.davis.keygo.core.item.generated.domain.model.VaultItemType
 import de.davis.keygo.feature.list_screen.presentation.ItemListScreen
 import de.davis.keygo.feature.list_screen.presentation.NoItemStrategy
 import de.davis.keygo.feature.totp.R
+import de.davis.keygo.feature.totp.presentation.component.TotpParseErrorDialog
 import org.koin.androidx.compose.koinViewModel
 import org.koin.core.parameter.parametersOf
 
@@ -29,10 +31,18 @@ fun SelectItemForTotpScreen(
     totpUri: String,
     onItemSelected: (ItemId) -> Unit,
     onCreateNew: () -> Unit,
+    onRejected: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val viewModel: SelectItemForTotpViewModel = koinViewModel { parametersOf(totpUri) }
     val state by viewModel.state.collectAsStateWithLifecycle()
+
+    if (state.invalidUri)
+        TotpParseErrorDialog(
+            onDismiss = onRejected,
+            modifier = Modifier.fillMaxWidth(),
+            onDismissRequest = onRejected,
+        )
 
     SelectItemForTotpContent(
         state = state,

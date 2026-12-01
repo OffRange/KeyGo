@@ -21,14 +21,14 @@ import de.davis.keygo.core.ui.navigation.rememberNavEntryDecorators
 /**
  * Creates the app's navigation state. It survives configuration changes and process death.
  *
- * @param launchRoute what the overlay starts on. Only used the first time the state is created;
- *   after that the saved stack wins.
+ * @param launchStack what the overlay starts as, bottom first. Only used the first time the state
+ *   is created; after that the saved stack wins.
  * @param startRoute the top level route the app opens on. Must be one of [topLevelRoutes].
  * @param topLevelRoutes the navigation bar's destinations, one back stack each.
  */
 @Composable
 fun rememberAppNavigationState(
-    launchRoute: NavKey,
+    launchStack: List<NavKey>,
     startRoute: NavKey,
     topLevelRoutes: Set<NavKey>,
 ): AppNavigationState {
@@ -39,7 +39,7 @@ fun rememberAppNavigationState(
         mutableStateOf(startRoute)
     }
 
-    val overlayStack = rememberNavBackStack(launchRoute)
+    val overlayStack = rememberNavBackStack(*launchStack.toTypedArray())
     val backStacks = topLevelRoutes.associateWith { key -> rememberNavBackStack(key) }
 
     return remember(startRoute, topLevelRoutes) {
@@ -54,8 +54,8 @@ fun rememberAppNavigationState(
 /**
  * The app's navigation state, modified through [AppNavigator]. It holds two things:
  *
- * - The **overlay stack**: the unlock gate, first run, or an incoming `otpauth://` link. While it
- *   holds anything it is all that shows.
+ * - The **overlay stack**: the unlock gate, first run, and a deep link's destination, which waits
+ *   under the gate until it goes. While it holds anything it is all that shows.
  * - One **back stack per top level route**, each keeping its own history. Only the selected one is
  *   shown, with nothing underneath it, so back out of its base leaves the app.
  */

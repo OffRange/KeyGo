@@ -1,7 +1,5 @@
 package de.davis.keygo.app.presentation.navigation
 
-import android.util.Log
-import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
@@ -27,46 +25,30 @@ import de.davis.keygo.feature.account.presentation.AccountRoute
 import de.davis.keygo.feature.account.presentation.ChangePasswordRoute
 import de.davis.keygo.feature.account.presentation.DevicesRoute
 import de.davis.keygo.feature.account.presentation.accountEntries
-import de.davis.keygo.feature.auth.presentation.AuthRoute
 import de.davis.keygo.feature.auth.presentation.authEntries
 import de.davis.keygo.feature.backup.presentation.BackupHubRoute
 import de.davis.keygo.feature.backup.presentation.backupEntries
 import de.davis.keygo.feature.item.create.presentation.totp.AssignTotpRoute
 import de.davis.keygo.feature.item.create.presentation.totp.assignTotpEntries
-import de.davis.keygo.feature.onboarding.presentation.OnboardingRoute
 import de.davis.keygo.feature.onboarding.presentation.onboardingEntries
 import de.davis.keygo.feature.password_health.presentation.component.PasswordHealthDetailPlaceholder
 import de.davis.keygo.feature.password_health.presentation.passwordHealthEntries
 import de.davis.keygo.feature.settings.presentation.settingsEntries
-import de.davis.keygo.feature.totp.presentation.SelectItemForTotpRoute
 import de.davis.keygo.feature.totp.presentation.selectItemForTotpEntries
-import de.davis.keygo.feature.totp.presentation.totpImportRedirectEntries
 import de.davis.keygo.item.dialog.SelectItemContent
-
-private const val TAG = "KeyGoEntryProvider"
 
 @OptIn(ExperimentalMaterial3AdaptiveApi::class)
 @Composable
-fun keyGoEntryProvider(navigator: AppNavigator, hasAccess: Boolean): (NavKey) -> NavEntry<NavKey> {
-    val activity = LocalActivity.current
-
+fun keyGoEntryProvider(navigator: AppNavigator): (NavKey) -> NavEntry<NavKey> {
     return entryProvider {
-        totpImportRedirectEntries(
-            metadata = WindowOwning,
-            onValidated = { uri -> navigator.openGateFor(hasAccess, uri) },
-            // The app was launched only to import this code, so the Activity is what closes.
-            onRejected = {
-                if (activity != null) activity.finish()
-                else Log.w(TAG, "No activity to finish after rejecting an invalid TOTP deep link")
-            },
-        )
-
         selectItemForTotpEntries(
             metadata = WindowOwning,
             onItemSelected = { totpUri, itemId ->
                 navigator.navigate(AssignTotpRoute(totpUri, itemId.toString()))
             },
             onCreateNew = { totpUri -> navigator.navigate(AssignTotpRoute(totpUri)) },
+            // Shown after the unlock, so the user lands in the app rather than leaving it.
+            onRejected = { navigator.clearOverlay() },
         )
 
         assignTotpEntries(
@@ -77,12 +59,12 @@ fun keyGoEntryProvider(navigator: AppNavigator, hasAccess: Boolean): (NavKey) ->
 
         authEntries(
             metadata = WindowOwning,
-            onSuccess = { totpUri -> navigator.finishUnlock(totpUri) },
+            onSuccess = { navigator.unlock() },
         )
 
         onboardingEntries(
             metadata = WindowOwning,
-            onSuccess = { totpUri -> navigator.finishFirstRun(totpUri) },
+            onSuccess = { navigator.finishFirstRun() },
         )
 
         dashboardEntries(navigator = navigator)
@@ -153,26 +135,4 @@ fun keyGoEntryProvider(navigator: AppNavigator, hasAccess: Boolean): (NavKey) ->
             openItem = { itemId -> navigator.showDetail(RouteDestination.ViewItem(itemId)) },
         )
     }
-}
-
-/** Replaces the overlay, so back from the gate leaves the app rather than a consumed link. */
-internal fun AppNavigator.openGateFor(hasAccess: Boolean, uri: String) {
-    replaceOverlay(if (hasAccess) AuthRoute(uri = uri) else OnboardingRoute(uri = uri))
-}
-
-/** Lifts the gate that just authenticated, revealing a picker preserved under it. */
-internal fun AppNavigator.finishUnlock(totpUri: String?) {
-    unlock()
-    startImport(totpUri)
-}
-
-/** Takes first run down. It is on the overlay as the launch route, not as a gate. */
-internal fun AppNavigator.finishFirstRun(totpUri: String?) {
-    clearOverlay()
-    startImport(totpUri)
-}
-
-/** A code this run carried replaces whatever the dismissal revealed. */
-private fun AppNavigator.startImport(totpUri: String?) {
-    if (totpUri != null) pushOntoOverlay(SelectItemForTotpRoute(totpUri))
 }

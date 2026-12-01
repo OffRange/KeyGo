@@ -1,5 +1,6 @@
 package de.davis.keygo.feature.auth.presentation
 
+import de.davis.keygo.core.ui.navigation.PendingLink
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -45,7 +46,7 @@ internal class AuthViewModel(
     private val unlockWithPassword: UnlockWithPasswordUseCase,
     private val createAllAccesses: CreateAccessUseCase,
 ) : ViewModel() {
-    val hasPendingTotpImport: Boolean = authRoute.uri != null
+    val hasPendingTotpImport: Boolean = authRoute.pending == PendingLink.TotpImport
 
     private val passwordTextFieldState = TextFieldState()
 

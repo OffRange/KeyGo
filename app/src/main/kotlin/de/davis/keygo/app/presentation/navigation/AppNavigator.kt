@@ -5,7 +5,6 @@ import androidx.navigation3.runtime.NavKey
 import de.davis.keygo.core.presentation.model.RouteDestination
 import de.davis.keygo.feature.auth.presentation.AuthRoute
 import de.davis.keygo.feature.onboarding.presentation.OnboardingRoute
-import de.davis.keygo.feature.totp.presentation.TotpImportRedirect
 
 /**
  * Handles navigation events by updating [AppNavigationState]. Everything the UI can do to the back
@@ -25,7 +24,7 @@ class AppNavigator(val state: AppNavigationState) {
      */
     private val runsWithoutSession: Boolean
         get() = when (state.overlayStack.lastOrNull()) {
-            is AuthRoute, is OnboardingRoute, is TotpImportRedirect -> true
+            is AuthRoute, is OnboardingRoute -> true
             else -> false
         }
 
@@ -60,17 +59,6 @@ class AppNavigator(val state: AppNavigationState) {
     }
 
     /**
-     * Replaces the overlay with [route], so back from it leaves the app. Deliberately not gated,
-     * unlike [pushOntoOverlay]: it clears whatever is on top first - including a gate - rather
-     * than stacking above it, so it also doubles as how a gate is legitimately swapped for another
-     * (see `AppNavigator.openGateFor`).
-     */
-    fun replaceOverlay(route: NavKey) {
-        state.overlayStack.clear()
-        state.overlayStack.add(route)
-    }
-
-    /**
      * Clears the overlay and hands the window to the app proper. Refused while the gate is up:
      * this is the one path that would drop a gate without anything having authenticated, and the
      * screens that call it sit under the gate rather than over it.
@@ -78,9 +66,8 @@ class AppNavigator(val state: AppNavigationState) {
     fun clearOverlay() = whenUnlocked { state.overlayStack.clear() }
 
     /**
-     * Adds [route] to the overlay without disturbing whatever is already on it. Gated, unlike
-     * [replaceOverlay]: stacking on top of an existing gate would show [route] unauthenticated
-     * above it.
+     * Adds [route] to the overlay without disturbing whatever is already on it. Gated: stacking on
+     * top of an existing gate would show [route] unauthenticated above it.
      */
     fun pushOntoOverlay(route: NavKey) = whenUnlocked { state.overlayStack.add(route) }
 
@@ -95,9 +82,22 @@ class AppNavigator(val state: AppNavigationState) {
         pushOntoOverlay(AuthRoute())
     }
 
-    /** Lifts the gate. Only gates reach here; first run is taken down with [clearOverlay]. */
+    /**
+     * Lifts the gate, revealing whatever waited under it: a deep link's destination, or, with
+     * nothing on the overlay any more, the app proper. Only gates reach here; first run is taken
+     * down with [finishFirstRun].
+     */
     fun unlock() {
         if (!state.isGated) return
+        state.overlayStack.removeLastOrNull()
+    }
+
+    /**
+     * Takes first run down the same way: only first run itself goes, so a deep link's destination
+     * that waited under it is what shows next.
+     */
+    fun finishFirstRun() {
+        if (state.overlayStack.lastOrNull() !is OnboardingRoute) return
         state.overlayStack.removeLastOrNull()
     }
 
