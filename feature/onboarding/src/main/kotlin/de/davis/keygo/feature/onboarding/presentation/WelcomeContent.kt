@@ -1,5 +1,6 @@
 package de.davis.keygo.feature.onboarding.presentation
 
+import de.davis.keygo.core.ui.navigation.PendingLink
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.SharedTransitionLayout
 import androidx.compose.foundation.layout.fillMaxSize
@@ -35,8 +36,18 @@ internal fun WelcomeContent(state: OnboardingUiState.Welcome) {
                 )
             }
         },
-        title = stringResource(if (state.pendingTotpImport) R.string.welcome_totp_import_title else R.string.welcome_title),
-        description = stringResource(if (state.pendingTotpImport) R.string.welcome_totp_import_subtitle else R.string.welcome_subtitle),
+        title = stringResource(
+            when (state.pendingLink) {
+                PendingLink.TotpImport -> R.string.welcome_totp_import_title
+                null -> R.string.welcome_title
+            },
+        ),
+        description = stringResource(
+            when (state.pendingLink) {
+                PendingLink.TotpImport -> R.string.welcome_totp_import_subtitle
+                null -> R.string.welcome_subtitle
+            },
+        ),
         contentHorizontalAlignment = Alignment.CenterHorizontally
     ) {
         // No content for Welcome
