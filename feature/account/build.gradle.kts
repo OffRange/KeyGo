@@ -5,6 +5,10 @@ plugins {
 
 android {
     namespace = "de.davis.keygo.feature.account"
+
+    defaultConfig {
+        missingDimensionStrategy("store", "playStore")
+    }
 }
 
 dependencies {
@@ -13,6 +17,7 @@ dependencies {
     implementation(projects.core.identity)
     implementation(projects.core.item)
     implementation(projects.core.sync)
+    implementation(projects.core.qrScanner)
 
     testImplementation(testFixtures(projects.core.biometrics))
     testImplementation(testFixtures(projects.core.identity))

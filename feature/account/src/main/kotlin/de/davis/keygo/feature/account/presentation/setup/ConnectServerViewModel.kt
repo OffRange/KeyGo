@@ -129,6 +129,7 @@ internal class ConnectServerViewModel(
     // --- Rejected by the server on register ---
     private val _rejection = MutableStateFlow<Rejection?>(null)
     private val _inviteRequiredBy = MutableStateFlow<String?>(null)
+    private val _scanInvite = MutableStateFlow(false)
 
     private fun fields() = Fields(
         address = addressTextFieldState.text.toString(),
@@ -151,6 +152,7 @@ internal class ConnectServerViewModel(
         _fields,
         _rejection,
         _inviteRequiredBy,
+        _scanInvite,
         ::uiState,
     ).stateIn(
         scope = viewModelScope,
@@ -165,6 +167,7 @@ internal class ConnectServerViewModel(
             fields = fields(),
             rejection = null,
             inviteRequiredBy = null,
+            scanInvite = false,
         ),
     )
 
@@ -178,6 +181,7 @@ internal class ConnectServerViewModel(
         fields: Fields,
         rejection: Rejection?,
         inviteRequiredBy: String?,
+        scanInvite: Boolean,
     ) = ConnectServerUiState(
         enterDomainState = EnterDomainState(
             addressTextFieldState = addressTextFieldState,
@@ -221,6 +225,7 @@ internal class ConnectServerViewModel(
             rejection,
             inviteRequiredBy,
         ),
+        scanInvite = scanInvite,
     )
 
     private fun canContinue(
@@ -303,7 +308,9 @@ internal class ConnectServerViewModel(
 
             is ConnectServerUiEvent.SchemeChanged -> _detectedScheme.update { event.scheme }
 
-            ConnectServerUiEvent.ScanInvite -> _event.trySend(ConnectServerEvent.OpenInviteScanner)
+            ConnectServerUiEvent.ScanInvite -> _scanInvite.update { true }
+            ConnectServerUiEvent.AbortScan -> _scanInvite.update { false }
+            is ConnectServerUiEvent.CodesScanned -> {}
         }
     }
 

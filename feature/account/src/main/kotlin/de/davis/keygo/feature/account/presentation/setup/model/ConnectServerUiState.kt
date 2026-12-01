@@ -14,6 +14,7 @@ internal data class ConnectServerUiState(
     val step: ConnectServerStep = ConnectServerStep.EnterDomain,
     val steps: List<ConnectServerStep> = stepsFor(choice = null),
     val canContinue: Boolean = false,
+    val scanInvite: Boolean = false,
 )
 
 @Stable
