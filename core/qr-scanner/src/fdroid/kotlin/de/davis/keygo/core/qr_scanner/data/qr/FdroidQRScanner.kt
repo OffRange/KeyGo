@@ -1,4 +1,4 @@
-package de.davis.keygo.feature.totp.data.qr
+package de.davis.keygo.core.qr_scanner.data.qr
 
 import com.google.zxing.BarcodeFormat
 import com.google.zxing.BinaryBitmap
@@ -6,8 +6,8 @@ import com.google.zxing.DecodeHintType
 import com.google.zxing.MultiFormatReader
 import com.google.zxing.PlanarYUVLuminanceSource
 import com.google.zxing.common.HybridBinarizer
-import de.davis.keygo.feature.totp.domain.model.camera.Frame
-import de.davis.keygo.feature.totp.domain.qr.QRScanner
+import de.davis.keygo.core.qr_scanner.domain.model.camera.Frame
+import de.davis.keygo.core.qr_scanner.domain.qr.QRScanner
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.koin.core.annotation.Single

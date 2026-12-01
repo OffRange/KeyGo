@@ -1,4 +1,4 @@
-package de.davis.keygo.feature.totp.presentation.component
+package de.davis.keygo.core.qr_scanner.presentation
 
 import android.Manifest
 import android.content.Intent
@@ -21,7 +21,6 @@ import androidx.compose.material.icons.filled.Camera
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedButton
@@ -46,11 +45,11 @@ import com.google.accompanist.permissions.ExperimentalPermissionsApi
 import com.google.accompanist.permissions.isGranted
 import com.google.accompanist.permissions.rememberPermissionState
 import com.google.accompanist.permissions.shouldShowRationale
+import de.davis.keygo.core.qr_scanner.R
+import de.davis.keygo.core.qr_scanner.domain.model.camera.Frame
+import de.davis.keygo.core.qr_scanner.domain.qr.QRScanner
 import de.davis.keygo.core.security.presentation.rememberHandoffStarter
 import de.davis.keygo.core.util.onFailure
-import de.davis.keygo.feature.totp.R
-import de.davis.keygo.feature.totp.domain.model.camera.Frame
-import de.davis.keygo.feature.totp.domain.qr.QRScanner
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.asExecutor
 import kotlinx.coroutines.launch
@@ -194,7 +193,6 @@ private fun PermissionDeniedDialog(
     )
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun ScannerContent(
     onClose: () -> Unit,

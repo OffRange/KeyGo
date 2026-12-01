@@ -1,11 +1,11 @@
-package de.davis.keygo.feature.totp.data.qr
+package de.davis.keygo.core.qr_scanner.data.qr
 
 import com.google.mlkit.vision.barcode.BarcodeScannerOptions
 import com.google.mlkit.vision.barcode.BarcodeScanning
 import com.google.mlkit.vision.barcode.common.Barcode
 import com.google.mlkit.vision.common.InputImage
-import de.davis.keygo.feature.totp.domain.model.camera.Frame
-import de.davis.keygo.feature.totp.domain.qr.QRScanner
+import de.davis.keygo.core.qr_scanner.domain.model.camera.Frame
+import de.davis.keygo.core.qr_scanner.domain.qr.QRScanner
 import kotlinx.coroutines.suspendCancellableCoroutine
 import org.koin.core.annotation.Factory
 import kotlin.coroutines.resume

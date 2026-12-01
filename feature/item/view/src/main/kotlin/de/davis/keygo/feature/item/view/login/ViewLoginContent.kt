@@ -75,6 +75,7 @@ import androidx.compose.ui.unit.dp
 import de.davis.keygo.core.item.domain.model.PasswordScore
 import de.davis.keygo.core.item.presentation.StrengthIndicator
 import de.davis.keygo.core.item.presentation.toImageVector
+import de.davis.keygo.core.qr_scanner.presentation.QRScanner
 import de.davis.keygo.core.ui.components.VisibilityButton
 import de.davis.keygo.core.ui.composition.LocalIsInSinglePaneMode
 import de.davis.keygo.core.ui.text.transformation.rememberSchemeStrippingTransformation
@@ -94,7 +95,6 @@ import de.davis.keygo.feature.item.view.login.model.TotpState
 import de.davis.keygo.feature.item.view.login.model.ViewLoginState
 import de.davis.keygo.feature.item.view.login.model.ViewLoginUiEvent
 import de.davis.keygo.feature.totp.domain.model.TotpValue
-import de.davis.keygo.feature.totp.presentation.component.QRScanner
 import de.davis.keygo.feature.totp.presentation.component.TotpParseErrorDialog
 import kotlin.math.ceil
 import kotlin.time.Duration.Companion.milliseconds
@@ -102,7 +102,6 @@ import de.davis.keygo.core.item.R as CoreItemR
 import de.davis.keygo.core.ui.R as CoreUiR
 import de.davis.keygo.feature.item.core.R as ItemCoreR
 
-@OptIn(ExperimentalMaterial3ExpressiveApi::class, ExperimentalMaterial3Api::class)
 @Composable
 fun ViewLoginContent(state: ViewLoginState, onEvent: (ViewLoginUiEvent) -> Unit) {
     val scrollBehavior = TopAppBarDefaults.enterAlwaysScrollBehavior()

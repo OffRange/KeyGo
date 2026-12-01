@@ -1,4 +1,4 @@
-package de.davis.keygo.feature.totp.domain.model.camera
+package de.davis.keygo.core.qr_scanner.domain.model.camera
 
 data class Frame(
     val dataNv21: ByteArray,
