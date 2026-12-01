@@ -26,6 +26,7 @@ import androidx.navigation3.scene.DialogSceneStrategy
 import de.davis.keygo.app.presentation.component.KeyGoNavigationWrapper
 import de.davis.keygo.app.presentation.navigation.AppNavigator
 import de.davis.keygo.app.presentation.navigation.DeepLink
+import de.davis.keygo.app.presentation.navigation.RejectedLinkDialog
 import de.davis.keygo.app.presentation.navigation.keyGoEntryProvider
 import de.davis.keygo.app.presentation.navigation.launchStack
 import de.davis.keygo.app.presentation.navigation.rememberAppNavigationState
@@ -54,6 +55,7 @@ class MainActivity : FragmentActivity() {
 
         // A recreated Activity already restored the tab the request selected.
         if (savedInstanceState == null) viewModel.onIntentAction(intent.action)
+        viewModel.onLaunchLink(intent.deepLink())
 
         splashScreen.setKeepOnScreenCondition {
             viewModel.isReturningUser.value == null
@@ -67,14 +69,16 @@ class MainActivity : FragmentActivity() {
             val needsAttentionCount by viewModel.needsAttentionCount.collectAsState()
             val requestedTopLevelRoute by viewModel.requestedTopLevelRoute.collectAsState()
             val incomingDeepLink by viewModel.incomingDeepLink.collectAsState()
+            val rejectedLink by viewModel.rejectedLink.collectAsState()
 
             KeyGoTheme {
                 val snackbarManager = koinInject<SnackbarManager>()
                 CompositionLocalProvider(
                     LocalSnackbarManager provides snackbarManager,
                 ) {
-                    App(
-                        launchStack = launchStack(intent.deepLink(), hasAccess),
+                    // Started only to take a link that cannot be read: no gate, just the report.
+                    if (rejectedLink?.closesApp != true) App(
+                        launchStack = launchStack(viewModel.launchLink, hasAccess),
                         isSessionActive = isSessionActive,
                         needsAttentionCount = needsAttentionCount,
                         requestedTopLevelRoute = requestedTopLevelRoute,
@@ -82,6 +86,16 @@ class MainActivity : FragmentActivity() {
                         incomingDeepLink = incomingDeepLink,
                         onDeepLinkHandled = viewModel::onDeepLinkHandled,
                     )
+
+                    rejectedLink?.let { rejected ->
+                        RejectedLinkDialog(
+                            pending = rejected.pending,
+                            onDismiss = {
+                                if (rejected.closesApp) finish()
+                                else viewModel.onRejectedLinkDismissed()
+                            },
+                        )
+                    }
                 }
             }
         }
