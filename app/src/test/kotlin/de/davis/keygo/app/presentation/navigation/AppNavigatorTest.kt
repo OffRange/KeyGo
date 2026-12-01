@@ -622,6 +622,48 @@ class AppNavigatorTest {
         assertEquals(listOf(SelectItemForTotpRoute(DEEP_LINK_URI)), navigator.shown)
     }
 
+    // ---- what the display is handed ----
+
+    private val AppNavigator.displayed: List<NavKey>
+        get() = state.visible(state.overlayStack.toList(), state.backStacks)
+
+    @Test
+    fun `a gate over a preserved picker is displayed alone, so nothing peeks out under it`() {
+        // A back gesture previews the entry under the top one. Handing the display only the gate
+        // leaves it nothing to preview, and back on the gate exits the app as on a cold start.
+        val navigator = navigator()
+        navigator.replaceOverlay(SelectItemForTotpRoute(DEEP_LINK_URI))
+        navigator.lock()
+
+        assertEquals(listOf(AuthRoute()), navigator.displayed)
+    }
+
+    @Test
+    fun `a cold start gate is displayed alone`() {
+        assertEquals(listOf(AuthRoute()), navigator().displayed)
+    }
+
+    @Test
+    fun `an overlay flow without a gate is displayed whole, so back steps through it`() {
+        val navigator = navigator()
+        navigator.replaceOverlay(SelectItemForTotpRoute(DEEP_LINK_URI))
+        navigator.pushOntoOverlay(TestAssignRoute)
+
+        assertEquals(
+            listOf(SelectItemForTotpRoute(DEEP_LINK_URI), TestAssignRoute),
+            navigator.displayed,
+        )
+    }
+
+    @Test
+    fun `without an overlay the active tab's stack is displayed`() {
+        val navigator = unlocked()
+        navigator.navigate(SettingsRoute)
+        navigator.navigate(ChangePasswordRoute)
+
+        assertEquals(listOf(SettingsRoute, ChangePasswordRoute), navigator.displayed)
+    }
+
     private fun unlocked(): AppNavigator = navigator().apply { unlock() }
 
     private companion object {

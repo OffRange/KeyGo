@@ -19,13 +19,6 @@ import de.davis.keygo.feature.totp.presentation.TotpImportRedirect
 class AppNavigator(val state: AppNavigationState) {
 
     /**
-     * True while [lock]'s gate is the overlay's top entry. Derived, so a restored gate reports
-     * itself. The type is what decides it: the `otpauth://` import shares this stack, so neither
-     * emptiness nor depth tells a gate from an import screen back may legitimately pop.
-     */
-    private val isGated: Boolean get() = state.overlayStack.lastOrNull() is AuthRoute
-
-    /**
      * True while the overlay is showing a screen that runs before there is a session, so a locked
      * session is what it is there for rather than a reason to gate it. The import flow is not one
      * of these: it only ever runs after an unlock, so a session that ends under it does gate it.
@@ -38,7 +31,7 @@ class AppNavigator(val state: AppNavigationState) {
 
     /** The one choke point every gated mutator below shares, so none can forget the check. */
     private inline fun whenUnlocked(action: () -> Unit) {
-        if (!isGated) action()
+        if (!state.isGated) action()
     }
 
     fun navigate(route: NavKey) = whenUnlocked {
@@ -104,7 +97,7 @@ class AppNavigator(val state: AppNavigationState) {
 
     /** Lifts the gate. Only gates reach here; first run is taken down with [clearOverlay]. */
     fun unlock() {
-        if (!isGated) return
+        if (!state.isGated) return
         state.overlayStack.removeLastOrNull()
     }
 
