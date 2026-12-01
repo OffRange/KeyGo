@@ -177,19 +177,47 @@ class AppNavigatorTest {
     }
 
     @Test
-    fun `a link arriving during an overlay flow waits under a gate pushed over it`() {
-        val navigator = navigator(SelectItemForTotpRoute("otpauth://totp/Other?secret=ABC"))
+    fun `a link arriving during an earlier link's flow replaces it under a fresh gate`() {
+        val navigator = navigator(
+            SelectItemForTotpRoute("otpauth://totp/Other?secret=ABC"),
+            TestAssignRoute,
+        )
 
         navigator.openDeepLink(TOTP_LINK, isSessionActive = false)
 
         assertEquals(
-            listOf(
-                SelectItemForTotpRoute("otpauth://totp/Other?secret=ABC"),
-                SelectItemForTotpRoute(DEEP_LINK_URI),
-                AuthRoute(pending = PendingLink.TotpImport),
-            ),
+            listOf(SelectItemForTotpRoute(DEEP_LINK_URI), AuthRoute(pending = PendingLink.TotpImport)),
             navigator.shown,
         )
+    }
+
+    @Test
+    fun `a link arriving during an earlier link's flow under a live session replaces it`() {
+        val navigator = navigator(SelectItemForTotpRoute("otpauth://totp/Other?secret=ABC"))
+
+        navigator.openDeepLink(TOTP_LINK, isSessionActive = true)
+
+        assertEquals(listOf(SelectItemForTotpRoute(DEEP_LINK_URI)), navigator.shown)
+    }
+
+    @Test
+    fun `a second link under the gate replaces the one already waiting`() {
+        val navigator = navigator(
+            SelectItemForTotpRoute("otpauth://totp/Other?secret=ABC"),
+            AuthRoute(pending = PendingLink.TotpImport),
+        )
+
+        navigator.openDeepLink(TOTP_LINK, isSessionActive = false)
+
+        assertEquals(
+            listOf(SelectItemForTotpRoute(DEEP_LINK_URI), AuthRoute(pending = PendingLink.TotpImport)),
+            navigator.shown,
+        )
+
+        navigator.unlock()
+        navigator.goBack()
+
+        assertEquals(listOf(SelectItemForTotpRoute(DEEP_LINK_URI)), navigator.shown)
     }
 
     @Test

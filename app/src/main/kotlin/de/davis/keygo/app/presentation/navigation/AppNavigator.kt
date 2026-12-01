@@ -94,17 +94,22 @@ class AppNavigator(val state: AppNavigationState) {
      * Otherwise it has to pass the gate: a gate or first run already up gets the destination slid
      * in under it, anything else gets a fresh gate pushed over the destination. Deliberately not
      * gated itself - it never puts anything above a gate.
+     *
+     * The newest link replaces an earlier one rather than queueing behind it. Below the gate or
+     * first run, the overlay only ever holds a link's flow, so that flow is what gives way; the
+     * tabs underneath are not touched.
      */
     fun openDeepLink(link: DeepLink, isSessionActive: Boolean) {
         val overlay = state.overlayStack
-        when {
-            state.isCovered -> overlay.add(overlay.lastIndex, link.destination)
-            isSessionActive -> overlay.add(link.destination)
-            else -> {
-                overlay.add(link.destination)
-                overlay.add(AuthRoute(pending = link.pending))
-            }
+        if (state.isCovered) {
+            repeat(overlay.lastIndex) { overlay.removeAt(0) }
+            overlay.add(0, link.destination)
+            return
         }
+
+        overlay.clear()
+        overlay.add(link.destination)
+        if (!isSessionActive) overlay.add(AuthRoute(pending = link.pending))
     }
 
     /**
