@@ -1278,6 +1278,24 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn delete_account_steps_up_first_and_keeps_the_session_on_failure() {
+        let h = fresh().await;
+        h.transport.push_network_failure(NetworkError::Other);
+
+        let error = h.client.delete_account("password").await.unwrap_err();
+
+        assert!(matches!(error, SyncError::Network(_)), "{error:?}");
+        let requests = h.transport.requests();
+        assert_eq!(requests.len(), FRESH + 1);
+        assert_eq!(
+            requests[FRESH].url,
+            "https://kg.example/api/v1/auth/step-up/start"
+        );
+        assert!(h.client.auth.lock().await.access().is_some());
+        assert!(h.store.current_refresh_token().is_some());
+    }
+
+    #[tokio::test]
     async fn logout_clears_local_state_when_offline() {
         let h = fresh().await;
         h.transport.push_network_failure(NetworkError::Other);

@@ -9,8 +9,8 @@ use keygo_api::Endpoint;
 use keygo_api::auth::{Session, login, register, step_up};
 use keygo_api::domain::{Device, DeviceClaim, DeviceInfo, KeyBundle, Username};
 use keygo_api::endpoints::{
-    DeleteDevice, ListDevices, LoginFinish, LoginStart, Logout, Meta, RegisterFinish,
-    RegisterStart, StepUpFinish, StepUpStart,
+    DeleteAccount, DeleteDevice, ListDevices, LoginFinish, LoginStart, Logout, Meta,
+    RegisterFinish, RegisterStart, StepUpFinish, StepUpStart,
 };
 use keygo_api::meta::ServerInfo;
 use keygo_core::{CryptoError, DeviceId, UserId};
@@ -339,6 +339,20 @@ impl SyncClient {
             (Err(_), Err(error)) => Err(store_failure(error)),
             (sent, _) => sent,
         }
+    }
+
+    /// Permanently deletes the account and all its server data; the local vault is kept.
+    /// **This cannot be undone: the account can never be signed in to again, and its server
+    /// data is lost and can _not_ be recovered.**
+    /// Always proves `password` first (see [`Self::step_up`]), even on a fresh session: typing
+    /// it is the confirmation. Ends the local session on success.
+    pub async fn delete_account(&self, password: &str) -> SyncResult<()> {
+        self.step_up(password).await?;
+        self.call(&DeleteAccount, &()).await?;
+        let mut state = self.auth.lock().await;
+        // Best effort: the token is dead on the server, so one the store keeps is only rejected.
+        let _ = self.end_session(&mut state).await;
+        Ok(())
     }
 }
 

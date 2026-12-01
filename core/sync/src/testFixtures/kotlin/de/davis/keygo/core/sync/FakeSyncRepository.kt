@@ -2,6 +2,7 @@ package de.davis.keygo.core.sync
 
 import de.davis.keygo.core.sync.domain.model.Device
 import de.davis.keygo.core.sync.domain.model.ServerInfo
+import de.davis.keygo.core.sync.domain.model.ServerLink
 import de.davis.keygo.core.sync.domain.model.SyncAccount
 import de.davis.keygo.core.sync.domain.model.SyncError
 import de.davis.keygo.core.sync.domain.repository.SyncRepository
@@ -9,7 +10,9 @@ import de.davis.keygo.core.util.Result
 import kotlinx.coroutines.CompletableDeferred
 import java.util.UUID
 
-class FakeSyncRepository : SyncRepository {
+class FakeSyncRepository(
+    private val links: FakeServerLinkRepository? = null,
+) : SyncRepository {
 
     var devices: Result<List<Device>, SyncError> = Result.Success(emptyList())
 
@@ -29,6 +32,17 @@ class FakeSyncRepository : SyncRepository {
 
     var stepUpGate: CompletableDeferred<Unit>? = null
 
+    var logoutResult: Result<Unit, SyncError> = Result.Success(Unit)
+    var logoutClearsLink = true
+    var logoutGate: CompletableDeferred<Unit>? = null
+    var logouts = 0
+        private set
+
+    var deleteAccountResults: List<Result<Unit, SyncError>> = listOf(Result.Success(Unit))
+    val deleteAccountPasswords = mutableListOf<String>()
+
+    var deleteAccountGate: CompletableDeferred<Unit>? = null
+
     override suspend fun checkServer(serverUrl: String): Result<ServerInfo, SyncError> =
         error("checkServer is not faked")
 
@@ -46,7 +60,12 @@ class FakeSyncRepository : SyncRepository {
         password: String,
     ): Result<SyncAccount, SyncError> = error("login is not faked")
 
-    override suspend fun logout(): Result<Unit, SyncError> = Result.Success(Unit)
+    override suspend fun logout(): Result<Unit, SyncError> {
+        logouts++
+        logoutGate?.await()
+        if (logoutClearsLink) links?.link?.value = ServerLink.None
+        return logoutResult
+    }
 
     override suspend fun devices(): Result<List<Device>, SyncError> {
         loads++
@@ -67,6 +86,14 @@ class FakeSyncRepository : SyncRepository {
         val result = stepUpResults.answerFor(stepUpPasswords.size)
         stepUpPasswords += password
         stepUpGate?.await()
+        return result
+    }
+
+    override suspend fun deleteAccount(password: String): Result<Unit, SyncError> {
+        val result = deleteAccountResults.answerFor(deleteAccountPasswords.size)
+        deleteAccountPasswords += password
+        deleteAccountGate?.await()
+        if (result is Result.Success) links?.link?.value = ServerLink.None
         return result
     }
 
