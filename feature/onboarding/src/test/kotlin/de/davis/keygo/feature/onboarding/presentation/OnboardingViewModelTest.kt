@@ -116,12 +116,12 @@ class OnboardingViewModelTest {
     fun `first run holding back an import welcomes with it`() = runTest(dispatcher) {
         val vm = viewModel(OnboardingRoute(pending = PendingLink.TotpImport))
 
-        assertEquals(OnboardingUiState.Welcome(pendingTotpImport = true), vm.state.value)
+        assertEquals(OnboardingUiState.Welcome(pendingLink = PendingLink.TotpImport), vm.state.value)
     }
 
     @Test
     fun `a plain first run welcomes without an import`() = runTest(dispatcher) {
-        assertEquals(OnboardingUiState.Welcome(pendingTotpImport = false), viewModel().state.value)
+        assertEquals(OnboardingUiState.Welcome(pendingLink = null), viewModel().state.value)
     }
 
     @Test

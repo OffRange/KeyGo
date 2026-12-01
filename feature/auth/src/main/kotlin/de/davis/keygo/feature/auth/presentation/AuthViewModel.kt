@@ -46,7 +46,8 @@ internal class AuthViewModel(
     private val unlockWithPassword: UnlockWithPasswordUseCase,
     private val createAllAccesses: CreateAccessUseCase,
 ) : ViewModel() {
-    val hasPendingTotpImport: Boolean = authRoute.pending == PendingLink.TotpImport
+    /** The deep link waiting under this gate, so the gate can say what it unlocks. */
+    val pendingLink: PendingLink? = authRoute.pending
 
     private val passwordTextFieldState = TextFieldState()
 

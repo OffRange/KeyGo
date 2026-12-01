@@ -1,6 +1,5 @@
 package de.davis.keygo.feature.onboarding.presentation
 
-import de.davis.keygo.core.ui.navigation.PendingLink
 import android.util.Log
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.runtime.snapshotFlow
@@ -52,7 +51,6 @@ internal class OnboardingViewModel(
     private val createAccess: CreateAccessUseCase,
 ) : ViewModel() {
 
-    private val hasPendingTotpImport = onboardingRoute.pending == PendingLink.TotpImport
 
     private val stepsToSkip = MutableStateFlow<Set<OnboardingStep>>(emptySet())
 
@@ -151,7 +149,7 @@ internal class OnboardingViewModel(
     @OptIn(ExperimentalCoroutinesApi::class)
     val state = _step.flatMapLatest {
         when (it) {
-            OnboardingStep.Welcome -> flowOf(OnboardingUiState.Welcome(pendingTotpImport = hasPendingTotpImport))
+            OnboardingStep.Welcome -> flowOf(OnboardingUiState.Welcome(pendingLink = onboardingRoute.pending))
 
             OnboardingStep.SetMainPassword -> _mainPasswordState
             OnboardingStep.EnableBiometrics -> _enableBiometricsState

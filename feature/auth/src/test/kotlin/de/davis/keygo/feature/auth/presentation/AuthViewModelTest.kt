@@ -189,12 +189,15 @@ class AuthViewModelTest {
 
     @Test
     fun `a gate holding back an import says so`() = runTest(dispatcher) {
-        assertTrue(viewModel(authRoute = AuthRoute(pending = PendingLink.TotpImport)).hasPendingTotpImport)
+        assertEquals(
+            PendingLink.TotpImport,
+            viewModel(authRoute = AuthRoute(pending = PendingLink.TotpImport)).pendingLink,
+        )
     }
 
     @Test
     fun `a plain gate mentions no import`() = runTest(dispatcher) {
-        assertFalse(viewModel().hasPendingTotpImport)
+        assertNull(viewModel().pendingLink)
     }
 
     @Test
