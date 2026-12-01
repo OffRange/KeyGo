@@ -4,14 +4,15 @@ import androidx.navigation3.runtime.deeplink.DeepLinkMatcher
 import androidx.navigation3.runtime.deeplink.DeepLinkRequest
 
 /**
- * Matches the `otpauth://totp` links the app registers an intent filter for.
+ * Matches the `otpauth://totp` links the app registers an intent filter for, straight to the
+ * picker that imports them. The picker parses the link itself and reports one it cannot read.
  *
  * `UriDeepLinkMatcher` cannot stand in for this. It percent-decodes every value it extracts, and
  * its unnamed query parameter only collects parts that carry no "=", so a real otpauth query is
  * dropped whole. Both matter here, because the link has to reach the parser exactly as it arrived.
  */
 object TotpImportDeepLinkMatcher :
-    DeepLinkMatcher<TotpImportRedirect, DeepLinkMatcher.MatchResult<TotpImportRedirect>>() {
+    DeepLinkMatcher<SelectItemForTotpRoute, DeepLinkMatcher.MatchResult<SelectItemForTotpRoute>>() {
 
     const val SCHEME = "otpauth"
     const val HOST = "totp"
@@ -20,7 +21,7 @@ object TotpImportDeepLinkMatcher :
 
     override fun matchRequest(
         request: DeepLinkRequest,
-    ): MatchResult<TotpImportRedirect>? {
+    ): MatchResult<SelectItemForTotpRoute>? {
         val uri = request.uri ?: return null
         if (!uri.scheme.equals(SCHEME, ignoreCase = true)) return null
         if (!uri.host.equals(HOST, ignoreCase = true)) return null
@@ -33,10 +34,11 @@ object TotpImportDeepLinkMatcher :
         val label = uri.encodedPath?.removePrefix("/")?.takeIf { it.isNotBlank() }
         val query = uri.encodedQuery?.takeIf { it.isNotBlank() }
 
-        return MatchResult(
-            TotpImportRedirect(
-                uri = if (label != null && query != null) "$BASE_PATH/$label?$query" else null,
-            ),
-        )
+        // An incomplete link is passed on as it arrived rather than dropped, so the picker's
+        // parse rejects it in front of the user instead of the app opening as if nothing was sent.
+        val totpUri = if (label != null && query != null) "$BASE_PATH/$label?$query"
+        else uri.toString()
+
+        return MatchResult(SelectItemForTotpRoute(totpUri))
     }
 }

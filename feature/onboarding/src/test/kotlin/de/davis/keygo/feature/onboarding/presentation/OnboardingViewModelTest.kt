@@ -32,6 +32,7 @@ import kotlinx.coroutines.test.setMain
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import de.davis.keygo.core.ui.navigation.PendingLink
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
@@ -65,8 +66,8 @@ class OnboardingViewModelTest {
     @AfterTest
     fun tearDown() = Dispatchers.resetMain()
 
-    private fun TestScope.viewModel() = OnboardingViewModel(
-        onboardingRoute = OnboardingRoute(),
+    private fun TestScope.viewModel(route: OnboardingRoute = OnboardingRoute()) = OnboardingViewModel(
+        onboardingRoute = route,
         biometricAvailabilityRepository = biometricAvailability,
         chromeAutofillRepository = chromeAutofillRepository,
         autofillActivationStatus = AutofillActivationStatusUseCase(
@@ -109,6 +110,18 @@ class OnboardingViewModelTest {
         enterMainPassword(vm)
         vm.onNextStep()
         assertEquals(OnboardingUiState.EnableBiometrics, awaitStepAfterPasswordForm(vm))
+    }
+
+    @Test
+    fun `first run holding back an import welcomes with it`() = runTest(dispatcher) {
+        val vm = viewModel(OnboardingRoute(pending = PendingLink.TotpImport))
+
+        assertEquals(OnboardingUiState.Welcome(pendingTotpImport = true), vm.state.value)
+    }
+
+    @Test
+    fun `a plain first run welcomes without an import`() = runTest(dispatcher) {
+        assertEquals(OnboardingUiState.Welcome(pendingTotpImport = false), viewModel().state.value)
     }
 
     @Test

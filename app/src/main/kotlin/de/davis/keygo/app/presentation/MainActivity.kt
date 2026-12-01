@@ -22,13 +22,15 @@ import androidx.compose.runtime.setValue
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.fragment.app.FragmentActivity
 import androidx.navigation3.runtime.NavKey
-import androidx.navigation3.runtime.deeplink.DeepLinkRequest
 import androidx.navigation3.scene.DialogSceneStrategy
 import de.davis.keygo.app.presentation.component.KeyGoNavigationWrapper
 import de.davis.keygo.app.presentation.navigation.AppNavigator
+import de.davis.keygo.app.presentation.navigation.DeepLink
 import de.davis.keygo.app.presentation.navigation.keyGoEntryProvider
+import de.davis.keygo.app.presentation.navigation.launchStack
 import de.davis.keygo.app.presentation.navigation.rememberAppNavigationState
 import de.davis.keygo.app.presentation.navigation.resolveAppShell
+import de.davis.keygo.app.presentation.navigation.toDeepLink
 import de.davis.keygo.core.presentation.model.RouteDestination
 import de.davis.keygo.core.sync.domain.stepup.StepUpPrompter
 import de.davis.keygo.core.ui.composition.LocalIsInSinglePaneMode
@@ -38,10 +40,6 @@ import de.davis.keygo.core.util.domain.snackbar.SnackbarManager
 import de.davis.keygo.core.util.presentation.snackbar.LocalSnackbarManager
 import de.davis.keygo.core.util.presentation.snackbar.SnackbarHandler
 import de.davis.keygo.core.sync.presentation.stepup.StepUpDialogHost
-import de.davis.keygo.feature.auth.presentation.AuthRoute
-import de.davis.keygo.feature.onboarding.presentation.OnboardingRoute
-import de.davis.keygo.feature.totp.presentation.TotpImportDeepLinkMatcher
-import de.davis.keygo.feature.totp.presentation.TotpImportRedirect
 import org.koin.androidx.viewmodel.ext.android.viewModel
 import org.koin.compose.koinInject
 
@@ -75,8 +73,7 @@ class MainActivity : FragmentActivity() {
                     LocalSnackbarManager provides snackbarManager,
                 ) {
                     App(
-                        hasAccess = hasAccess,
-                        launchRoute = launchRoute(hasAccess),
+                        launchStack = launchStack(intent.deepLink(), hasAccess),
                         isSessionActive = isSessionActive,
                         needsAttentionCount = needsAttentionCount,
                         requestedTopLevelRoute = requestedTopLevelRoute,
@@ -91,29 +88,22 @@ class MainActivity : FragmentActivity() {
         super.onNewIntent(intent)
         viewModel.onIntentAction(intent.action)
     }
-
-    private fun launchRoute(hasAccess: Boolean): NavKey =
-        intent.totpImportRedirect() ?: if (hasAccess) AuthRoute() else OnboardingRoute()
 }
 
-private fun Intent.totpImportRedirect(): TotpImportRedirect? {
-    // A DeepLinkRequest with neither a uri nor extras throws, and the launcher intent has no data.
-    val uri = data ?: return null
-    return TotpImportDeepLinkMatcher.match(DeepLinkRequest(uri))?.key
-}
+// A DeepLinkRequest with neither a uri nor extras throws, and the launcher intent has no data.
+private fun Intent.deepLink(): DeepLink? = data?.toDeepLink()
 
 @OptIn(ExperimentalMaterial3AdaptiveApi::class)
 @Composable
 private fun App(
-    hasAccess: Boolean,
-    launchRoute: NavKey,
+    launchStack: List<NavKey>,
     isSessionActive: Boolean,
     needsAttentionCount: Int,
     requestedTopLevelRoute: NavKey?,
     onTopLevelRouteRequestHandled: () -> Unit,
 ) {
     val navigationState = rememberAppNavigationState(
-        launchRoute = launchRoute,
+        launchStack = launchStack,
         startRoute = RouteDestination.Home,
         topLevelRoutes = TopLevelRoutes,
     )
@@ -136,7 +126,7 @@ private fun App(
 
     DropAutoSelectedDetailWhenListLeaves(listPaneVisible, navigator)
 
-    val entries = navigationState.toDecoratedEntries(keyGoEntryProvider(navigator, hasAccess))
+    val entries = navigationState.toDecoratedEntries(keyGoEntryProvider(navigator))
     val shell = entries.resolveAppShell(listPaneVisible)
 
     val listDetailStrategy = rememberListDetailSceneStrategy<NavKey>(directive = directive)
@@ -174,8 +164,8 @@ private fun App(
 /**
  * No ARK means the user has to authenticate again, so the session's own state is the whole rule -
  * a session that just ended and a restored process that never had one are the same thing here.
- * [AppNavigator.lock] is what knows when a gate would be wrong, so onboarding and the deep link
- * redirect need no special case. Keyed on what the overlay is showing as well, so it re-decides
+ * [AppNavigator.lock] is what knows when a gate would be wrong, so onboarding and a link waiting
+ * under a gate need no special case. Keyed on what the overlay is showing as well, so it re-decides
  * when that changes under a session that is still ended.
  */
 @Composable
