@@ -22,11 +22,7 @@ class AppNavigator(val state: AppNavigationState) {
      * session is what it is there for rather than a reason to gate it. The import flow is not one
      * of these: it only ever runs after an unlock, so a session that ends under it does gate it.
      */
-    private val runsWithoutSession: Boolean
-        get() = when (state.overlayStack.lastOrNull()) {
-            is AuthRoute, is OnboardingRoute -> true
-            else -> false
-        }
+    private val runsWithoutSession: Boolean get() = state.isCovered
 
     /** The one choke point every gated mutator below shares, so none can forget the check. */
     private inline fun whenUnlocked(action: () -> Unit) {
@@ -154,10 +150,11 @@ class AppNavigator(val state: AppNavigationState) {
     }
 
     /**
-     * Goes back one destination, never down to nothing, and never while the gate is up: the
-     * overlay can be deeper than one entry then, so a depth check alone would pop the gate.
+     * Goes back one destination, never down to nothing, and never off the gate or first run: a
+     * deep link can wait under either, so a depth check alone would pop them to reveal it.
      */
-    fun goBack() = whenUnlocked {
+    fun goBack() {
+        if (state.isCovered) return
         val stack = state.currentStack
         if (stack.size > 1) stack.removeLastOrNull()
     }
