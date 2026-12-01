@@ -117,6 +117,58 @@ class AppNavigatorTest {
     }
 
     @Test
+    fun `a link arriving while unlocked on a tab still has to pass the gate`() {
+        val navigator = unlocked()
+        navigator.navigate(SettingsRoute)
+
+        navigator.openDeepLink(TOTP_LINK)
+
+        assertEquals(
+            listOf(SelectItemForTotpRoute(DEEP_LINK_URI), AuthRoute(pending = PendingLink.TotpImport)),
+            navigator.shown,
+        )
+        assertEquals(listOf(AuthRoute(pending = PendingLink.TotpImport)), navigator.displayed)
+    }
+
+    @Test
+    fun `a link arriving during an overlay flow waits under a gate pushed over it`() {
+        val navigator = navigator(SelectItemForTotpRoute("otpauth://totp/Other?secret=ABC"))
+
+        navigator.openDeepLink(TOTP_LINK)
+
+        assertEquals(
+            listOf(
+                SelectItemForTotpRoute("otpauth://totp/Other?secret=ABC"),
+                SelectItemForTotpRoute(DEEP_LINK_URI),
+                AuthRoute(pending = PendingLink.TotpImport),
+            ),
+            navigator.shown,
+        )
+    }
+
+    @Test
+    fun `a link arriving while the gate is up slides in under it, without a second gate`() {
+        val navigator = navigator()
+
+        navigator.openDeepLink(TOTP_LINK)
+
+        assertEquals(listOf(SelectItemForTotpRoute(DEEP_LINK_URI), AuthRoute()), navigator.shown)
+
+        navigator.unlock()
+
+        assertEquals(listOf(SelectItemForTotpRoute(DEEP_LINK_URI)), navigator.shown)
+    }
+
+    @Test
+    fun `a link arriving during first run slides in under it`() {
+        val navigator = navigator(OnboardingRoute())
+
+        navigator.openDeepLink(TOTP_LINK)
+
+        assertEquals(listOf(SelectItemForTotpRoute(DEEP_LINK_URI), OnboardingRoute()), navigator.shown)
+    }
+
+    @Test
     fun `back from a revealed link leaves the app instead of reaching the gate it waited under`() {
         val navigator = navigator(*launchStack(TOTP_LINK, hasAccess = true).toTypedArray())
         navigator.unlock()
