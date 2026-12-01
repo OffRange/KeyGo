@@ -1,5 +1,6 @@
 package de.davis.keygo.app.presentation
 
+import de.davis.keygo.app.presentation.navigation.DeepLink
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.navigation3.runtime.NavKey
@@ -36,6 +37,11 @@ internal class AppViewModel(
     private val _requestedTopLevelRoute = MutableStateFlow<NavKey?>(null)
     val requestedTopLevelRoute = _requestedTopLevelRoute.asStateFlow()
 
+    private val _incomingDeepLink = MutableStateFlow<DeepLink?>(null)
+
+    /** A link that arrived while the app was running, until the navigation has taken it. */
+    val incomingDeepLink = _incomingDeepLink.asStateFlow()
+
     init {
         viewModelScope.launch {
             _isReturningUser.update { accountRepository.getOrNull() != null || hasV1Password() }
@@ -49,5 +55,13 @@ internal class AppViewModel(
 
     fun onTopLevelRouteRequestHandled() {
         _requestedTopLevelRoute.value = null
+    }
+
+    fun onDeepLink(link: DeepLink?) {
+        if (link != null) _incomingDeepLink.value = link
+    }
+
+    fun onDeepLinkHandled() {
+        _incomingDeepLink.value = null
     }
 }

@@ -93,6 +93,23 @@ class AppNavigator(val state: AppNavigationState) {
     }
 
     /**
+     * Opens a link that arrived while the app was already running. Every link has to pass the
+     * gate, even under a live session: a gate or first run already up gets the destination slid in
+     * under it, anything else gets a fresh gate pushed over the destination. Deliberately not
+     * gated itself - it never puts anything above a gate.
+     */
+    fun openDeepLink(link: DeepLink) {
+        val overlay = state.overlayStack
+        when (overlay.lastOrNull()) {
+            is AuthRoute, is OnboardingRoute -> overlay.add(overlay.lastIndex, link.destination)
+            else -> {
+                overlay.add(link.destination)
+                overlay.add(AuthRoute(pending = link.pending))
+            }
+        }
+    }
+
+    /**
      * Takes first run down the same way: only first run itself goes, so a deep link's destination
      * that waited under it is what shows next.
      */

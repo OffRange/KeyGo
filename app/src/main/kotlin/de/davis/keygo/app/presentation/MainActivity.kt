@@ -66,6 +66,7 @@ class MainActivity : FragmentActivity() {
             val isSessionActive by viewModel.isSessionActive.collectAsState()
             val needsAttentionCount by viewModel.needsAttentionCount.collectAsState()
             val requestedTopLevelRoute by viewModel.requestedTopLevelRoute.collectAsState()
+            val incomingDeepLink by viewModel.incomingDeepLink.collectAsState()
 
             KeyGoTheme {
                 val snackbarManager = koinInject<SnackbarManager>()
@@ -78,6 +79,8 @@ class MainActivity : FragmentActivity() {
                         needsAttentionCount = needsAttentionCount,
                         requestedTopLevelRoute = requestedTopLevelRoute,
                         onTopLevelRouteRequestHandled = viewModel::onTopLevelRouteRequestHandled,
+                        incomingDeepLink = incomingDeepLink,
+                        onDeepLinkHandled = viewModel::onDeepLinkHandled,
                     )
                 }
             }
@@ -87,6 +90,7 @@ class MainActivity : FragmentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         viewModel.onIntentAction(intent.action)
+        viewModel.onDeepLink(intent.deepLink())
     }
 }
 
@@ -101,6 +105,8 @@ private fun App(
     needsAttentionCount: Int,
     requestedTopLevelRoute: NavKey?,
     onTopLevelRouteRequestHandled: () -> Unit,
+    incomingDeepLink: DeepLink?,
+    onDeepLinkHandled: () -> Unit,
 ) {
     val navigationState = rememberAppNavigationState(
         launchStack = launchStack,
@@ -116,6 +122,12 @@ private fun App(
         if (requestedTopLevelRoute == null) return@LaunchedEffect
         navigator.selectBehindOverlay(requestedTopLevelRoute)
         onTopLevelRouteRequestHandled()
+    }
+
+    LaunchedEffect(incomingDeepLink) {
+        if (incomingDeepLink == null) return@LaunchedEffect
+        navigator.openDeepLink(incomingDeepLink)
+        onDeepLinkHandled()
     }
 
     val windowAdaptiveInfo = currentWindowAdaptiveInfoV2()
