@@ -117,6 +117,28 @@ class AppNavigatorTest {
     }
 
     @Test
+    fun `first run holding back a link is displayed alone, so nothing peeks out under it`() {
+        val navigator = navigator(*launchStack(TOTP_LINK, hasAccess = false).toTypedArray())
+
+        assertEquals(listOf(OnboardingRoute(pending = PendingLink.TotpImport)), navigator.displayed)
+    }
+
+    @Test
+    fun `back on first run cannot skip it to reach the link under it`() {
+        // Welcome hands back to the display. Popping first run here would land a user who has no
+        // account yet on the picker, and the lock would then ask them to unlock an account that
+        // does not exist.
+        val navigator = navigator(*launchStack(TOTP_LINK, hasAccess = false).toTypedArray())
+
+        navigator.goBack()
+
+        assertEquals(
+            listOf(SelectItemForTotpRoute(DEEP_LINK_URI), OnboardingRoute(pending = PendingLink.TotpImport)),
+            navigator.shown,
+        )
+    }
+
+    @Test
     fun `a link arriving while unlocked on a tab still has to pass the gate`() {
         val navigator = unlocked()
         navigator.navigate(SettingsRoute)

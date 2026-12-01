@@ -16,6 +16,7 @@ import androidx.navigation3.runtime.serialization.NavKeySerializer
 import androidx.savedstate.compose.serialization.serializers.MutableStateSerializer
 import de.davis.keygo.core.presentation.model.RouteDestination
 import de.davis.keygo.feature.auth.presentation.AuthRoute
+import de.davis.keygo.feature.onboarding.presentation.OnboardingRoute
 import de.davis.keygo.core.ui.navigation.rememberNavEntryDecorators
 
 /**
@@ -78,6 +79,17 @@ class AppNavigationState(
      */
     val isGated: Boolean get() = overlayStack.lastOrNull() is AuthRoute
 
+    /**
+     * True while the overlay's top entry is one a deep link can wait under: the gate, or first run
+     * for a user with no account yet. Both run before there is a session, and both hide what is
+     * under them completely - nothing under them is displayed, and back never pops them to it.
+     */
+    val isCovered: Boolean
+        get() = when (overlayStack.lastOrNull()) {
+            is AuthRoute, is OnboardingRoute -> true
+            else -> false
+        }
+
     /** The stack destinations are currently pushed onto and popped from. */
     val currentStack: NavBackStack<NavKey>
         get() = if (isOverlaid) overlayStack else backStacks.getValue(topLevelRoute)
@@ -109,14 +121,14 @@ class AppNavigationState(
     }
 
     /**
-     * Picks what the display is handed. While the gate is up that is the gate alone: everything
+     * Picks what the display is handed. While the gate or first run is up that is it alone: everything
      * under it stays decorated, holding its state, but the display never learns it exists. It
      * would otherwise draw it on its own - a back gesture previews the entry under the top one -
      * showing a screen the lock was meant to hide. With a single entry, back on the gate exits the
      * app, the same as on a cold start.
      */
     fun <T> visible(overlay: List<T>, tabs: Map<NavKey, List<T>>): List<T> = when {
-        isGated -> listOf(overlay.last())
+        isCovered -> listOf(overlay.last())
         isOverlaid -> overlay
         else -> tabs.getValue(topLevelRoute)
     }
