@@ -1,15 +1,13 @@
 package de.davis.keygo.feature.account.presentation
 
+import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import de.davis.keygo.core.sync.FakeServerLinkRepository
+import de.davis.keygo.core.sync.FakeSyncRepository
 import de.davis.keygo.core.sync.domain.model.Device
 import de.davis.keygo.core.sync.domain.model.NetworkFailure
-import de.davis.keygo.core.sync.domain.model.ServerInfo
 import de.davis.keygo.core.sync.domain.model.ServerLink
-import de.davis.keygo.core.sync.domain.model.SyncAccount
 import de.davis.keygo.core.sync.domain.model.SyncError
-import de.davis.keygo.core.sync.domain.repository.SyncRepository
 import de.davis.keygo.core.util.Result
-import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import de.davis.keygo.feature.account.presentation.models.AccountUiEvent
 import de.davis.keygo.feature.account.presentation.models.DeleteAccountDialogState
 import de.davis.keygo.feature.account.presentation.models.DevicesSummary
@@ -118,7 +116,7 @@ class AccountViewModelTest {
     @Test
     fun `an unreachable server still counts as logged out`() = runTest(dispatcher) {
         repository.link.value = connected
-        syncRepository.result = Result.Failure(SyncError.Network(NetworkFailure.Timeout))
+        syncRepository.logoutResult = Result.Failure(SyncError.Network(NetworkFailure.Timeout))
         val vm = viewModel()
         vm.uiState.launchIn(backgroundScope)
 
@@ -131,8 +129,8 @@ class AccountViewModelTest {
     @Test
     fun `a session that could not be cleared shows the failure`() = runTest(dispatcher) {
         repository.link.value = connected
-        syncRepository.clearsLink = false
-        syncRepository.result = Result.Failure(SyncError.Internal("store refused"))
+        syncRepository.logoutClearsLink = false
+        syncRepository.logoutResult = Result.Failure(SyncError.Internal("store refused"))
         val vm = viewModel()
         vm.uiState.launchIn(backgroundScope)
 
@@ -146,7 +144,7 @@ class AccountViewModelTest {
     fun `logging out cannot be dismissed or started twice`() = runTest(dispatcher) {
         repository.link.value = connected
         val gate = CompletableDeferred<Unit>()
-        syncRepository.gate = gate
+        syncRepository.logoutGate = gate
         val vm = viewModel()
         vm.uiState.launchIn(backgroundScope)
 
@@ -191,7 +189,7 @@ class AccountViewModelTest {
         repository.link.value = connected
         syncRepository.devices = Result.Success(listOf(device(), device()))
         val gate = CompletableDeferred<Unit>()
-        syncRepository.devicesGate = gate
+        syncRepository.gate = gate
         val vm = viewModel()
         vm.uiState.launchIn(backgroundScope)
 
@@ -250,7 +248,7 @@ class AccountViewModelTest {
     @Test
     fun `a wrong password keeps the dialog open with the error`() = runTest(dispatcher) {
         repository.link.value = connected
-        syncRepository.deleteAccountResult = Result.Failure(SyncError.InvalidCredentials)
+        syncRepository.deleteAccountResults = listOf(Result.Failure(SyncError.InvalidCredentials))
         val vm = viewModel()
         vm.uiState.launchIn(backgroundScope)
 
@@ -300,61 +298,6 @@ class AccountViewModelTest {
         gate.complete(Unit)
         assertEquals(listOf("hunter2"), syncRepository.deleteAccountPasswords)
         assertEquals(DeleteAccountDialogState.Hidden, vm.uiState.value.deleteAccountDialog)
-    }
-
-    private class FakeSyncRepository(private val links: FakeServerLinkRepository) : SyncRepository {
-        var result: Result<Unit, SyncError> = Result.Success(Unit)
-        var clearsLink = true
-        var gate: CompletableDeferred<Unit>? = null
-        var logouts = 0
-
-        override suspend fun checkServer(serverUrl: String): Result<ServerInfo, SyncError> =
-            error("not used")
-
-        override suspend fun register(
-            serverUrl: String,
-            userId: UUID,
-            username: String,
-            password: String,
-            invite: String?,
-        ): Result<SyncAccount, SyncError> = error("not used")
-
-        override suspend fun login(
-            serverUrl: String,
-            username: String,
-            password: String,
-        ): Result<SyncAccount, SyncError> = error("not used")
-
-        var devices: Result<List<Device>, SyncError> = Result.Success(emptyList())
-        var devicesGate: CompletableDeferred<Unit>? = null
-
-        override suspend fun devices(): Result<List<Device>, SyncError> {
-            devicesGate?.await()
-            return devices
-        }
-
-        override suspend fun logout(): Result<Unit, SyncError> {
-            logouts++
-            gate?.await()
-            if (clearsLink) links.link.value = ServerLink.None
-            return result
-        }
-
-        override suspend fun deleteDevice(deviceId: UUID): Result<Unit, SyncError> =
-            error("not used")
-
-        override suspend fun stepUp(password: String): Result<Unit, SyncError> = error("not used")
-
-        var deleteAccountResult: Result<Unit, SyncError> = Result.Success(Unit)
-        var deleteAccountGate: CompletableDeferred<Unit>? = null
-        val deleteAccountPasswords = mutableListOf<String>()
-
-        override suspend fun deleteAccount(password: String): Result<Unit, SyncError> {
-            deleteAccountPasswords += password
-            deleteAccountGate?.await()
-            if (deleteAccountResult is Result.Success) links.link.value = ServerLink.None
-            return deleteAccountResult
-        }
     }
 
     private companion object {
