@@ -15,6 +15,7 @@ import androidx.navigation3.runtime.rememberNavBackStack
 import androidx.navigation3.runtime.serialization.NavKeySerializer
 import androidx.savedstate.compose.serialization.serializers.MutableStateSerializer
 import de.davis.keygo.core.presentation.model.RouteDestination
+import de.davis.keygo.feature.auth.presentation.AuthRoute
 import de.davis.keygo.core.ui.navigation.rememberNavEntryDecorators
 
 /**
@@ -70,6 +71,13 @@ class AppNavigationState(
     /** Whether the overlay owns the window, hiding the app proper underneath. */
     val isOverlaid: Boolean get() = overlayStack.isNotEmpty()
 
+    /**
+     * True while the unlock gate is the overlay's top entry. Derived, so a restored gate reports
+     * itself. The type is what decides it: deep link destinations share this stack, so neither
+     * emptiness nor depth tells a gate from a screen back may legitimately pop.
+     */
+    val isGated: Boolean get() = overlayStack.lastOrNull() is AuthRoute
+
     /** The stack destinations are currently pushed onto and popped from. */
     val currentStack: NavBackStack<NavKey>
         get() = if (isOverlaid) overlayStack else backStacks.getValue(topLevelRoute)
@@ -97,8 +105,20 @@ class AppNavigationState(
             rememberDecoratedEntries(stack, entryProvider)
         }
 
-        return if (isOverlaid) overlayEntries
-        else topLevelEntries.getValue(topLevelRoute)
+        return visible(overlayEntries, topLevelEntries)
+    }
+
+    /**
+     * Picks what the display is handed. While the gate is up that is the gate alone: everything
+     * under it stays decorated, holding its state, but the display never learns it exists. It
+     * would otherwise draw it on its own - a back gesture previews the entry under the top one -
+     * showing a screen the lock was meant to hide. With a single entry, back on the gate exits the
+     * app, the same as on a cold start.
+     */
+    fun <T> visible(overlay: List<T>, tabs: Map<NavKey, List<T>>): List<T> = when {
+        isGated -> listOf(overlay.last())
+        isOverlaid -> overlay
+        else -> tabs.getValue(topLevelRoute)
     }
 }
 
