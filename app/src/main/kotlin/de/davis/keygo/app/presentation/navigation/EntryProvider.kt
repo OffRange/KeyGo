@@ -48,7 +48,8 @@ fun keyGoEntryProvider(navigator: AppNavigator): (NavKey) -> NavEntry<NavKey> {
                 navigator.navigate(AssignTotpRoute(totpUri, itemId.toString()))
             },
             onCreateNew = { totpUri -> navigator.navigate(AssignTotpRoute(totpUri)) },
-            // Shown after the unlock, so the user lands in the app rather than leaving it.
+            // A backstop: DeepLinkChecker rejects an unreadable link before the gate. Shown
+            // after the unlock, so the user lands in the app rather than leaving it.
             onRejected = { navigator.clearOverlay() },
         )
 
