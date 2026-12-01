@@ -78,7 +78,7 @@ class MainActivity : FragmentActivity() {
                 ) {
                     // Started only to take a link that cannot be read: no gate, just the report.
                     if (rejectedLink?.closesApp != true) App(
-                        launchStack = launchStack(viewModel.launchLink, hasAccess),
+                        launchStack = launchStack(viewModel.launchLink, hasAccess, isSessionActive),
                         isSessionActive = isSessionActive,
                         needsAttentionCount = needsAttentionCount,
                         requestedTopLevelRoute = requestedTopLevelRoute,
@@ -140,7 +140,7 @@ private fun App(
 
     LaunchedEffect(incomingDeepLink) {
         if (incomingDeepLink == null) return@LaunchedEffect
-        navigator.openDeepLink(incomingDeepLink)
+        navigator.openDeepLink(incomingDeepLink, isSessionActive)
         onDeepLinkHandled()
     }
 

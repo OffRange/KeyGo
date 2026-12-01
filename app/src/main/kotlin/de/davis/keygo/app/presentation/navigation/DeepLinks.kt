@@ -25,10 +25,14 @@ fun Uri.toDeepLink(): DeepLink? {
 }
 
 /**
- * The overlay the app opens on: a gate, with the link's destination waiting under it. Every link
- * needs the gate, and the destination is only revealed by the gate going, never by back.
+ * The overlay the app opens on. A link opened under a live session goes straight to its
+ * destination: the user already unlocked, and the auto-lock setting is what decides how long that
+ * holds. Otherwise the gate sits on top, with the link's destination waiting under it, revealed
+ * only by the gate going and never by back.
  */
-fun launchStack(link: DeepLink?, hasAccess: Boolean): List<NavKey> {
+fun launchStack(link: DeepLink?, hasAccess: Boolean, isSessionActive: Boolean): List<NavKey> {
+    if (link != null && isSessionActive) return listOf(link.destination)
+
     val gate = if (hasAccess) AuthRoute(pending = link?.pending)
     else OnboardingRoute(pending = link?.pending)
 
