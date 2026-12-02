@@ -13,9 +13,9 @@ import androidx.camera.core.ImageProxy
 import androidx.camera.core.Preview
 import androidx.camera.core.SurfaceRequest
 import androidx.camera.lifecycle.ProcessCameraProvider
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Camera
 import androidx.compose.material.icons.filled.Close
@@ -24,6 +24,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
@@ -33,8 +34,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
@@ -57,7 +58,6 @@ import org.koin.compose.koinInject
 
 private const val TAG = "QRScanner"
 
-@OptIn(ExperimentalPermissionsApi::class)
 @Composable
 fun QRScanner(
     onClose: () -> Unit,
@@ -74,25 +74,43 @@ fun QRScanner(
         focusManager.clearFocus()
     }
 
+    CameraPermissionGate(onDenied = onClose) {
+        ScannerContent(onClose = onClose, success = success)
+    }
+}
+
+@Composable
+fun RequestCameraPermission(
+    onGranted: () -> Unit,
+    onDenied: () -> Unit,
+) {
+    val currentOnGranted by rememberUpdatedState(onGranted)
+
+    CameraPermissionGate(onDenied = onDenied) {
+        LaunchedEffect(Unit) { currentOnGranted() }
+    }
+}
+
+@OptIn(ExperimentalPermissionsApi::class)
+@Composable
+fun CameraPermissionGate(
+    onDenied: () -> Unit,
+    content: @Composable () -> Unit,
+) {
     var permissionRequested by remember { mutableStateOf(false) }
     val permissionState = rememberPermissionState(Manifest.permission.CAMERA) {
         permissionRequested = true
     }
 
     when {
-        permissionState.status.isGranted -> {
-            ScannerContent(onClose = onClose, success = success)
-        }
+        permissionState.status.isGranted -> content()
 
-        permissionState.status.shouldShowRationale -> {
-            ExplainPermissionDialog(
-                onGrant = { permissionState.launchPermissionRequest() },
-                onClose = onClose
-            )
-        }
+        permissionState.status.shouldShowRationale -> ExplainPermissionDialog(
+            onGrant = { permissionState.launchPermissionRequest() },
+            onClose = onDenied,
+        )
 
         permissionRequested -> {
-            // Permission was denied permanently (no rationale, not granted, already requested)
             val context = LocalContext.current
             val openSystemScreen = rememberHandoffStarter()
             PermissionDeniedDialog(
@@ -106,15 +124,12 @@ fun QRScanner(
                         Log.w(TAG, "No activity found to handle the app details settings", it)
                     }
                 },
-                onClose = onClose
+                onClose = onDenied,
             )
         }
 
-        else -> {
-            // First time: request immediately
-            LaunchedEffect(Unit) {
-                permissionState.launchPermissionRequest()
-            }
+        else -> LaunchedEffect(Unit) {
+            permissionState.launchPermissionRequest()
         }
     }
 }
@@ -254,16 +269,8 @@ private fun ScannerContent(
         }
     }
 
-    surfaceRequest?.let {
-        Box(
-            modifier = Modifier.fillMaxSize(),
-            contentAlignment = Alignment.TopEnd
-        ) {
-            CameraXViewfinder(
-                surfaceRequest = it,
-                modifier = Modifier.fillMaxSize()
-            )
-
+    Scaffold(
+        topBar = {
             TopAppBar(
                 title = {
                     Text(text = stringResource(R.string.scan_qr_code))
@@ -278,6 +285,15 @@ private fun ScannerContent(
                         )
                     }
                 }
+            )
+        },
+    ) { padding ->
+        surfaceRequest?.let {
+            CameraXViewfinder(
+                surfaceRequest = it,
+                modifier = Modifier
+                    .padding(padding)
+                    .fillMaxSize(),
             )
         }
     }
