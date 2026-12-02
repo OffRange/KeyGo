@@ -244,7 +244,8 @@ internal class ConnectServerViewModel(
         rejection: Rejection?,
         inviteRequiredBy: String?,
     ): Boolean = when (step) {
-        ConnectServerStep.EnterDomain -> check is ServerCheck.Found &&
+        ConnectServerStep.EnterDomain,
+        ConnectServerStep.TrustServer -> check is ServerCheck.Found &&
                 check.serverUrl == address(fields.address, scheme).getOrNull()?.origin
 
         // The step has no continue button: picking an option moves on.
@@ -433,7 +434,10 @@ internal class ConnectServerViewModel(
         _route.update { it.moveBy(-1) }
         if (leaving == ConnectServerStep.ConfirmPassword || leaving == ConnectServerStep.SignIn)
             clearPassword()
-        if (_route.value.step == ConnectServerStep.EnterDomain) _rejection.update { null }
+        if (_route.value.step == ConnectServerStep.EnterDomain) {
+            _rejection.update { null }
+            if (_route.value.fromInvite) _route.update { Route() }
+        }
     }
 
     private suspend fun check(address: ServerAddress): ServerCheck =
@@ -464,7 +468,7 @@ internal class ConnectServerViewModel(
         val choice: AccountChoice? = null,
         val fromInvite: Boolean = false,
     ) {
-        val steps: List<ConnectServerStep> = stepsFor(choice)
+        val steps: List<ConnectServerStep> = stepsFor(choice, fromInvite)
 
         fun moveBy(offset: Int): Route =
             copy(step = steps.getOrNull(steps.indexOf(step) + offset) ?: step)

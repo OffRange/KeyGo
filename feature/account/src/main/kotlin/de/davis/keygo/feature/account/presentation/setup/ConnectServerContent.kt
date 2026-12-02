@@ -82,6 +82,8 @@ internal fun ConnectServerContent(
                 onEvent = onEvent,
             )
 
+            ConnectServerStep.TrustServer -> TrustServerContent()
+
             ConnectServerStep.ChooseUsername -> ChooseUsernameContent(
                 state = state.chooseUsernameState,
                 usernameInputTransformation = usernameInputTransformation,
@@ -128,6 +130,7 @@ private val ConnectServerStep.secondaryAction: SecondaryAction?
         )
 
         ConnectServerStep.SignInOrOut,
+        ConnectServerStep.TrustServer,
         ConnectServerStep.ChooseUsername,
         ConnectServerStep.ConfirmPassword,
         ConnectServerStep.SignIn -> null
@@ -192,6 +195,7 @@ private class ConnectServerUiStateProvider : PreviewParameterProvider<ConnectSer
             step = it,
             steps = stepsFor(
                 choice = if (it == ConnectServerStep.SignIn) AccountChoice.SignIn else null,
+                fromInvite = it == ConnectServerStep.TrustServer,
             ),
         )
     }
