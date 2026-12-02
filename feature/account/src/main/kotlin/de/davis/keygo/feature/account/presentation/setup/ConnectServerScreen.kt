@@ -5,14 +5,19 @@ import androidx.compose.runtime.getValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import de.davis.keygo.core.qr_scanner.presentation.QRScanner
 import de.davis.keygo.core.util.presentation.ObserveAsEvents
+import de.davis.keygo.feature.account.presentation.ConnectServerRoute
 import de.davis.keygo.feature.account.presentation.setup.model.ConnectServerEvent
 import de.davis.keygo.feature.account.presentation.setup.model.ConnectServerUiEvent
 import de.davis.keygo.feature.account.presentation.setup.transformation.rememberUsernameInputTransformation
 import org.koin.androidx.compose.koinViewModel
+import org.koin.core.parameter.parametersOf
 
 @Composable
-internal fun ConnectServerScreen(navigateUp: () -> Unit) {
-    val viewModel = koinViewModel<ConnectServerViewModel>()
+internal fun ConnectServerScreen(
+    route: ConnectServerRoute,
+    navigateUp: () -> Unit,
+) {
+    val viewModel = koinViewModel<ConnectServerViewModel> { parametersOf(route) }
     val state by viewModel.state.collectAsStateWithLifecycle()
 
     ObserveAsEvents(flow = viewModel.event) {
@@ -32,7 +37,7 @@ internal fun ConnectServerScreen(navigateUp: () -> Unit) {
     )
 
     if (state.scanInvite) QRScanner(
-        onClose = { viewModel.onEvent(ConnectServerUiEvent.AbortScan) },
+        onClose = { viewModel.onEvent(ConnectServerUiEvent.CloseScan) },
         success = { viewModel.onEvent(ConnectServerUiEvent.CodesScanned(it)) },
     )
 }

@@ -39,8 +39,8 @@ fun EntryProviderScope<NavKey>.accountEntries(
         ChangePasswordScreen(onUp = navigateUp)
     }
 
-    entry<ConnectServerRoute>(metadata = metadata) {
-        ConnectServerScreen(navigateUp = navigateUp)
+    entry<ConnectServerRoute>(metadata = metadata) { route ->
+        ConnectServerScreen(route = route, navigateUp = navigateUp)
     }
 
     entry<DevicesRoute>(metadata = metadata) {

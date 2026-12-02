@@ -7,7 +7,7 @@ internal sealed interface ConnectServerUiEvent {
     data class ChooseAccount(val choice: AccountChoice) : ConnectServerUiEvent
     data class SchemeChanged(val scheme: String?) : ConnectServerUiEvent
     data object ScanInvite : ConnectServerUiEvent
-    data object AbortScan : ConnectServerUiEvent
+    data object CloseScan : ConnectServerUiEvent
     data class CodesScanned(val codes: List<String>) : ConnectServerUiEvent
 
     data object UseAnotherServer : ConnectServerUiEvent
