@@ -78,6 +78,13 @@
     <string name="invite_scan_error_unreachable">KeyGo couldn\'t connect to the server in this invite. %1$s</string>
 
     <string name="trust_server_title">Do you trust this server?</string>
+    <string name="trust_server_description">Only continue if you trust whoever runs it. The server can\'t read your vault. But whoever controls it, or anyone who breaks into it, can test guesses of your password as often as they like. A strong password is what protects you.</string>
+    <string name="trust_server_account_on">You\'re about to create an account on</string>
+    <string name="trust_server_address">Address</string>
+    <string name="trust_server_new_accounts">New accounts</string>
+    <string name="trust_server_version">Server version</string>
+    <string name="trust_server_continue">I trust it</string>
+    <string name="trust_server_abort">No, I do not trust it</string>
 
     <string name="sign_in_or_out_title">Do you have an account on this server?</string>
     <string name="sign_in_or_out_keygo_server">KeyGo server</string>

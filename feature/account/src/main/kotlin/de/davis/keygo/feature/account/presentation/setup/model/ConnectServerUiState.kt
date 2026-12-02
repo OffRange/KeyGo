@@ -9,6 +9,7 @@ import de.davis.keygo.feature.account.domain.model.InviteError
 internal data class ConnectServerUiState(
     val enterDomainState: EnterDomainState,
     val signInOrOutState: SignInOrOutState,
+    val trustServerState: TrustServerState,
     val chooseUsernameState: ChooseUsernameState,
     val confirmPasswordState: ConfirmPasswordState,
     val signInState: SignInState,
@@ -31,6 +32,14 @@ internal data class SignInOrOutState(
     val serverHost: String,
     val serverVersion: String?,
     val signupsOpen: Boolean,
+)
+
+@Stable
+internal data class TrustServerState(
+    val serverHost: String,
+    val serverUrl: String,
+    val serverVersion: String? = null,
+    val signupsOpen: Boolean? = null,
 )
 
 @Stable

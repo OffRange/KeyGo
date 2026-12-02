@@ -36,6 +36,7 @@ import de.davis.keygo.feature.account.presentation.setup.model.ServerCheck
 import de.davis.keygo.feature.account.presentation.setup.model.SignInCheck
 import de.davis.keygo.feature.account.presentation.setup.model.SignInOrOutState
 import de.davis.keygo.feature.account.presentation.setup.model.SignInState
+import de.davis.keygo.feature.account.presentation.setup.model.TrustServerState
 import de.davis.keygo.feature.account.presentation.setup.model.UsernameCheck
 import de.davis.keygo.feature.account.presentation.setup.model.stepsFor
 import de.davis.keygo.rust.username.UsernameValidator
@@ -203,6 +204,12 @@ internal class ConnectServerViewModel(
             serverHost = fields.address,
             serverVersion = (check as? ServerCheck.Found)?.version,
             signupsOpen = !inviteRequired(check, inviteRequiredBy),
+        ),
+        trustServerState = TrustServerState(
+            serverHost = fields.address,
+            serverUrl = (check as? ServerCheck.Found)?.serverUrl ?: (scheme.orEmpty() + fields.address),
+            serverVersion = (check as? ServerCheck.Found)?.version,
+            signupsOpen = (check as? ServerCheck.Found)?.let { !it.inviteOnly },
         ),
         chooseUsernameState = ChooseUsernameState(
             usernameTextFieldState = usernameTextFieldState,
