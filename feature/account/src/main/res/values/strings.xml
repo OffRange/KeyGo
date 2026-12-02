@@ -69,6 +69,16 @@
     <string name="connect_server_open_signups">Open signups</string>
     <string name="connect_server_scan_invite">Have an invite? Scan it</string>
 
+    <string name="invite_scan_error_title">Can\'t use this QR code</string>
+    <string name="invite_scan_error_not_an_invite">This isn\'t a KeyGo invite. Scan the code you got from whoever runs the server.</string>
+    <string name="invite_scan_error_invalid_server">This invite points to a server address KeyGo can\'t connect to. Ask whoever runs the server for a new invite.</string>
+    <string name="invite_scan_error_invalid_code">The invite code in this QR code isn\'t valid. Ask whoever runs the server for a new invite.</string>
+    <string name="invite_scan_error_dismiss">OK</string>
+    <string name="invite_scan_error_unreachable_title">Can\'t reach the server</string>
+    <string name="invite_scan_error_unreachable">KeyGo couldn\'t connect to the server in this invite. %1$s</string>
+
+    <string name="trust_server_title">Do you trust this server?</string>
+
     <string name="sign_in_or_out_title">Do you have an account on this server?</string>
     <string name="sign_in_or_out_keygo_server">KeyGo server</string>
     <string name="sign_in">Sign in</string>

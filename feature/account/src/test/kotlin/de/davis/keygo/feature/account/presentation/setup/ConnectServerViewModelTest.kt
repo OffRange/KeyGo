@@ -18,16 +18,23 @@ import de.davis.keygo.core.sync.domain.usecase.RegisterUseCase
 import de.davis.keygo.core.ui.text.transformation.SchemeStrippingTransformation
 import de.davis.keygo.core.util.Result
 import de.davis.keygo.core.util.getOrNull
-import de.davis.keygo.feature.account.presentation.setup.model.ConnectServerEvent
+import de.davis.keygo.feature.account.domain.model.InviteError
+import de.davis.keygo.feature.account.domain.usecase.VerifyInviteLinksUseCase
+import de.davis.keygo.feature.account.presentation.ConnectServerRoute
 import de.davis.keygo.feature.account.presentation.setup.model.AccountChoice
+import de.davis.keygo.feature.account.presentation.setup.model.ConnectServerEvent
 import de.davis.keygo.feature.account.presentation.setup.model.ConnectServerStep
 import de.davis.keygo.feature.account.presentation.setup.model.ConnectServerUiEvent
 import de.davis.keygo.feature.account.presentation.setup.model.PasswordCheck
 import de.davis.keygo.feature.account.presentation.setup.model.ServerCheck
 import de.davis.keygo.feature.account.presentation.setup.model.SignInCheck
 import de.davis.keygo.feature.account.presentation.setup.model.UsernameCheck
+import de.davis.keygo.feature.account.presentation.setup.model.stepsFor
+import de.davis.keygo.rust.FakeInviteLinkParser
 import de.davis.keygo.rust.FakeUsernameValidator
+import de.davis.keygo.rust.invite.InviteLinkError
 import de.davis.keygo.rust.username.UsernameError
+import de.davisalessandro.keygo.rust.InviteLink
 import de.davisalessandro.keygo.rust.UsernameException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
@@ -47,6 +54,7 @@ import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertTrue
 
@@ -62,8 +70,12 @@ class ConnectServerViewModelTest {
         var gate: CompletableDeferred<Unit>? = null
         val checked = mutableListOf<String>()
 
+        /** When set, checkServer suspends until it completes. */
+        var checkGate: CompletableDeferred<Unit>? = null
+
         override suspend fun checkServer(serverUrl: String): Result<ServerInfo, SyncError> {
             checked += serverUrl
+            checkGate?.await()
             return result
         }
 
@@ -110,6 +122,14 @@ class ConnectServerViewModelTest {
     private val dispatcher = StandardTestDispatcher()
     private val repository = FakeSyncRepository()
     private val usernameValidator = FakeUsernameValidator()
+    private val inviteLinkParser = FakeInviteLinkParser().apply {
+        links = mapOf(
+            INVITE_LINK to InviteLink(
+                serverUrl = "https://vault.example.org",
+                code = "7KQ2M9XD4HPA"
+            ),
+        )
+    }
     private val session = FakeSession()
     private val accountRepository = FakeAccountRepository()
 
@@ -119,9 +139,13 @@ class ConnectServerViewModelTest {
     @AfterTest
     fun tearDown() = Dispatchers.resetMain()
 
-    private fun unobservedViewModel() = ConnectServerViewModel(
+    private fun unobservedViewModel(
+        route: ConnectServerRoute = ConnectServerRoute(),
+    ) = ConnectServerViewModel(
+        route = route,
         syncRepository = repository,
         usernameValidator = usernameValidator,
+        verifyInvite = VerifyInviteLinksUseCase(inviteLinkParser, repository),
         register = RegisterUseCase(
             syncRepository = repository,
             accountRepository = accountRepository,
@@ -130,8 +154,8 @@ class ConnectServerViewModelTest {
         session = session,
     )
 
-    private fun TestScope.viewModel() =
-        unobservedViewModel().also { it.state.launchIn(backgroundScope) }
+    private fun TestScope.viewModel(route: ConnectServerRoute = ConnectServerRoute()) =
+        unobservedViewModel(route).also { it.state.launchIn(backgroundScope) }
 
     private val ConnectServerViewModel.check
         get() = state.value.enterDomainState.check
@@ -952,7 +976,10 @@ class ConnectServerViewModelTest {
         submit(vm)
 
         assertEquals(ConnectServerStep.ConfirmPassword, vm.state.value.step)
-        assertEquals(PasswordCheck.RegisterFailed(SyncError.Network(NetworkFailure.Timeout)), vm.passwordCheck)
+        assertEquals(
+            PasswordCheck.RegisterFailed(SyncError.Network(NetworkFailure.Timeout)),
+            vm.passwordCheck
+        )
     }
 
     private companion object {
@@ -1008,4 +1035,181 @@ class ConnectServerViewModelTest {
             assertEquals(ConnectServerStep.ChooseUsername, vm.state.value.step)
             assertTrue(vm.state.value.step in vm.state.value.steps)
         }
+
+    // --- Invite scan ---
+
+    @Test
+    fun the_route_can_open_the_wizard_on_the_scanner() = runTest(dispatcher) {
+        assertFalse(viewModel().state.value.scanInvite)
+        assertTrue(viewModel(ConnectServerRoute(scanInvite = true)).state.value.scanInvite)
+    }
+
+    @Test
+    fun a_scanned_invite_fills_the_wizard_and_asks_to_trust_the_server() = runTest(dispatcher) {
+        val vm = viewModel()
+        vm.onEvent(ConnectServerUiEvent.ScanInvite)
+        runCurrent()
+        assertTrue(vm.state.value.scanInvite)
+
+        vm.onEvent(ConnectServerUiEvent.CodesScanned(listOf(INVITE_LINK)))
+        runCurrent()
+
+        val state = vm.state.value
+        assertFalse(state.scanInvite)
+        assertEquals(null, state.inviteScanError)
+        assertEquals(ConnectServerStep.TrustServer, state.step)
+        assertEquals(
+            "vault.example.org",
+            state.enterDomainState.addressTextFieldState.text.toString()
+        )
+        assertEquals("https://", state.enterDomainState.typedScheme)
+        assertEquals("7KQ2M9XD4HPA", state.chooseUsernameState.inviteTextFieldState.text.toString())
+        assertFalse(state.chooseUsernameState.inviteEditable)
+        assertTrue(state.chooseUsernameState.serverInviteRequired)
+    }
+
+    @Test
+    fun the_trust_step_continues_once_the_invited_server_is_found() = runTest(dispatcher) {
+        val vm = viewModel()
+        vm.onEvent(ConnectServerUiEvent.ScanInvite)
+        vm.onEvent(ConnectServerUiEvent.CodesScanned(listOf(INVITE_LINK)))
+        runCurrent()
+        assertFalse(vm.state.value.canContinue)
+
+        advanceUntilIdle()
+
+        // Once to verify the scanned invite, once more by the address step's own check.
+        assertEquals(
+            listOf("https://vault.example.org", "https://vault.example.org"),
+            repository.checked
+        )
+        assertTrue(vm.state.value.canContinue)
+        vm.onEvent(ConnectServerUiEvent.Continue)
+        runCurrent()
+        assertEquals(ConnectServerStep.ChooseUsername, vm.state.value.step)
+    }
+
+    @Test
+    fun a_code_that_is_no_invite_closes_the_scanner_with_an_error() = runTest(dispatcher) {
+        val vm = viewModel(ConnectServerRoute(scanInvite = true))
+
+        vm.onEvent(ConnectServerUiEvent.CodesScanned(listOf("otpauth://totp/x?secret=A")))
+        runCurrent()
+
+        assertFalse(vm.state.value.scanInvite)
+        assertEquals(
+            InviteError.Invalid(InviteLinkError.NotAnInvite),
+            vm.state.value.inviteScanError
+        )
+        assertEquals(ConnectServerStep.EnterDomain, vm.state.value.step)
+        assertEquals("", vm.state.value.enterDomainState.addressTextFieldState.text.toString())
+
+        vm.onEvent(ConnectServerUiEvent.CloseScan)
+        runCurrent()
+        assertEquals(null, vm.state.value.inviteScanError)
+    }
+
+    @Test
+    fun the_scanner_stays_up_while_the_invited_server_is_checked() = runTest(dispatcher) {
+        val gate = CompletableDeferred<Unit>().also { repository.checkGate = it }
+        val vm = viewModel(ConnectServerRoute(scanInvite = true))
+
+        vm.onEvent(ConnectServerUiEvent.CodesScanned(listOf(INVITE_LINK)))
+        runCurrent()
+
+        assertTrue(vm.state.value.scanInvite)
+        assertEquals(ConnectServerStep.EnterDomain, vm.state.value.step)
+        assertEquals(listOf("https://vault.example.org"), repository.checked)
+
+        // Frames keep arriving while the check runs; none starts another check.
+        vm.onEvent(ConnectServerUiEvent.CodesScanned(listOf(INVITE_LINK)))
+        runCurrent()
+        assertEquals(listOf("https://vault.example.org"), repository.checked)
+
+        gate.complete(Unit)
+        runCurrent()
+
+        assertFalse(vm.state.value.scanInvite)
+        assertEquals(ConnectServerStep.TrustServer, vm.state.value.step)
+    }
+
+    @Test
+    fun an_invite_to_an_unreachable_server_is_rejected() = runTest(dispatcher) {
+        val failure = SyncError.Network(NetworkFailure.Timeout)
+        repository.result = Result.Failure(failure)
+        val vm = viewModel(ConnectServerRoute(scanInvite = true))
+
+        vm.onEvent(ConnectServerUiEvent.CodesScanned(listOf(INVITE_LINK)))
+        runCurrent()
+
+        val state = vm.state.value
+        assertFalse(state.scanInvite)
+        assertEquals(InviteError.Unreachable(failure), state.inviteScanError)
+        assertEquals(ConnectServerStep.EnterDomain, state.step)
+        assertEquals("", state.enterDomainState.addressTextFieldState.text.toString())
+        assertEquals("", state.chooseUsernameState.inviteTextFieldState.text.toString())
+
+        vm.onEvent(ConnectServerUiEvent.CloseScan)
+        runCurrent()
+        assertEquals(null, vm.state.value.inviteScanError)
+    }
+
+    @Test
+    fun closing_the_scanner_abandons_the_server_check() = runTest(dispatcher) {
+        val gate = CompletableDeferred<Unit>().also { repository.checkGate = it }
+        val vm = viewModel(ConnectServerRoute(scanInvite = true))
+        vm.onEvent(ConnectServerUiEvent.CodesScanned(listOf(INVITE_LINK)))
+        runCurrent()
+
+        vm.onEvent(ConnectServerUiEvent.CloseScan)
+        gate.complete(Unit)
+        advanceUntilIdle()
+
+        val state = vm.state.value
+        assertFalse(state.scanInvite)
+        assertEquals(null, state.inviteScanError)
+        assertEquals(ConnectServerStep.EnterDomain, state.step)
+        assertEquals("", state.enterDomainState.addressTextFieldState.text.toString())
+    }
+
+    /** The analyzer keeps delivering frames until the scanner leaves composition. */
+    @Test
+    fun codes_after_the_scanner_closed_are_ignored() = runTest(dispatcher) {
+        val vm = viewModel(ConnectServerRoute(scanInvite = true))
+
+        vm.onEvent(ConnectServerUiEvent.CodesScanned(listOf(INVITE_LINK)))
+        vm.onEvent(ConnectServerUiEvent.CodesScanned(listOf("not an invite")))
+        runCurrent()
+
+        assertEquals(ConnectServerStep.TrustServer, vm.state.value.step)
+        assertEquals(null, vm.state.value.inviteScanError)
+    }
+
+    @Test
+    fun aborting_the_scan_stays_on_the_address() = runTest(dispatcher) {
+        val vm = viewModel(ConnectServerRoute(scanInvite = true))
+
+        vm.onEvent(ConnectServerUiEvent.CloseScan)
+        runCurrent()
+
+        assertFalse(vm.state.value.scanInvite)
+        assertEquals(ConnectServerStep.EnterDomain, vm.state.value.step)
+    }
+
+    @Test
+    fun back_from_the_trust_step_leaves_the_invite_path() = runTest(dispatcher) {
+        val vm = viewModel(ConnectServerRoute(scanInvite = true))
+        vm.onEvent(ConnectServerUiEvent.CodesScanned(listOf(INVITE_LINK)))
+        runCurrent()
+
+        vm.onEvent(ConnectServerUiEvent.Back)
+        runCurrent()
+
+        val state = vm.state.value
+        assertEquals(ConnectServerStep.EnterDomain, state.step)
+        assertEquals(stepsFor(choice = null), state.steps)
+        assertTrue(state.chooseUsernameState.inviteEditable)
+    }
 }
+
+private const val INVITE_LINK = "keygo://invite?s=https%3A%2F%2Fvault.example.org&c=7KQ2-M9XD-4HPA"

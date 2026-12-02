@@ -6,6 +6,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import de.davis.keygo.core.qr_scanner.presentation.QRScanner
 import de.davis.keygo.core.util.presentation.ObserveAsEvents
 import de.davis.keygo.feature.account.presentation.ConnectServerRoute
+import de.davis.keygo.feature.account.presentation.setup.components.InviteScanErrorDialog
 import de.davis.keygo.feature.account.presentation.setup.model.ConnectServerEvent
 import de.davis.keygo.feature.account.presentation.setup.model.ConnectServerUiEvent
 import de.davis.keygo.feature.account.presentation.setup.transformation.rememberUsernameInputTransformation
@@ -40,4 +41,11 @@ internal fun ConnectServerScreen(
         onClose = { viewModel.onEvent(ConnectServerUiEvent.CloseScan) },
         success = { viewModel.onEvent(ConnectServerUiEvent.CodesScanned(it)) },
     )
+
+    state.inviteScanError?.let {
+        InviteScanErrorDialog(
+            error = it,
+            onDismiss = { viewModel.onEvent(ConnectServerUiEvent.CloseScan) },
+        )
+    }
 }

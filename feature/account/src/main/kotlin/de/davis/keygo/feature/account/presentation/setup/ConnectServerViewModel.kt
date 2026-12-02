@@ -1,6 +1,7 @@
 package de.davis.keygo.feature.account.presentation.setup
 
 import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.runtime.snapshotFlow
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -15,7 +16,9 @@ import de.davis.keygo.core.util.fold
 import de.davis.keygo.core.util.getOrNull
 import de.davis.keygo.core.util.onFailure
 import de.davis.keygo.core.util.onSuccess
+import de.davis.keygo.feature.account.domain.model.InviteError
 import de.davis.keygo.feature.account.domain.model.ServerAddress
+import de.davis.keygo.feature.account.domain.usecase.VerifyInviteLinksUseCase
 import de.davis.keygo.feature.account.presentation.ConnectServerRoute
 import de.davis.keygo.feature.account.presentation.setup.mapper.toFound
 import de.davis.keygo.feature.account.presentation.setup.mapper.toPasswordCheck
@@ -37,8 +40,10 @@ import de.davis.keygo.feature.account.presentation.setup.model.UsernameCheck
 import de.davis.keygo.feature.account.presentation.setup.model.stepsFor
 import de.davis.keygo.rust.username.UsernameValidator
 import de.davis.keygo.rust.username.validateWithResult
+import de.davisalessandro.keygo.rust.InviteLink
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.FlowPreview
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -63,6 +68,7 @@ internal class ConnectServerViewModel(
     @InjectedParam route: ConnectServerRoute,
     private val syncRepository: SyncRepository,
     private val usernameValidator: UsernameValidator,
+    private val verifyInvite: VerifyInviteLinksUseCase,
     private val register: RegisterUseCase,
     private val session: Session,
 ) : ViewModel() {
@@ -316,8 +322,8 @@ internal class ConnectServerViewModel(
             is ConnectServerUiEvent.SchemeChanged -> _detectedScheme.update { event.scheme }
 
             ConnectServerUiEvent.ScanInvite -> _inviteScan.update { InviteScan.Scanning }
-            ConnectServerUiEvent.CloseScan -> {} // closeScan()
-            is ConnectServerUiEvent.CodesScanned -> {} // onCodesScanned(event.codes)
+            ConnectServerUiEvent.CloseScan -> closeScan()
+            is ConnectServerUiEvent.CodesScanned -> onCodesScanned(event.codes)
         }
     }
 
@@ -325,6 +331,33 @@ internal class ConnectServerViewModel(
         viewModelScope.launch {
             session.isActive.filter { !it }.collect { clearSecrets() }
         }
+    }
+
+    private var inviteVerification: Job? = null
+    private fun onCodesScanned(codes: List<String>) {
+        if (_inviteScan.value != InviteScan.Scanning) return
+
+        _inviteScan.update { InviteScan.Verifying }
+        inviteVerification = viewModelScope.launch {
+            verifyInvite(codes).onSuccess { invite ->
+                _inviteScan.update { InviteScan.Closed }
+                useInvite(invite)
+            }.onFailure { error -> _inviteScan.update { InviteScan.Failed(error) } }
+        }
+    }
+
+    private fun closeScan() {
+        inviteVerification?.cancel()
+        inviteVerification = null
+        _inviteScan.update { InviteScan.Closed }
+    }
+
+    private fun useInvite(invite: InviteLink) {
+        val scheme = invite.serverUrl.substringBefore("://")
+        _detectedScheme.update { "$scheme://" }
+        addressTextFieldState.setTextAndPlaceCursorAtEnd(invite.serverUrl.substringAfter("://"))
+        inviteTextFieldState.setTextAndPlaceCursorAtEnd(invite.code)
+        _route.update { Route(step = ConnectServerStep.TrustServer, fromInvite = true) }
     }
 
     private fun continueStep() = when (_route.value.step) {
@@ -451,7 +484,7 @@ internal class ConnectServerViewModel(
         data object Scanning : InviteScan
 
         data object Verifying : InviteScan
-        data class Failed(val error: InviteScanError) : InviteScan
+        data class Failed(val error: InviteError) : InviteScan
     }
 
     private sealed interface Rejection {
