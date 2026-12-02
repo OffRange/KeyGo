@@ -32,6 +32,7 @@ internal class AccountViewModel(
 ) : ViewModel() {
 
     private val _logoutDialog = MutableStateFlow(LogoutDialogState.Hidden)
+    private val _requestingCameraPermission = MutableStateFlow(false)
 
     @OptIn(ExperimentalCoroutinesApi::class)
     private val devices = serverLinkRepository.observeLink()
@@ -56,6 +57,7 @@ internal class AccountViewModel(
         serverLinkRepository.observeLink(),
         _logoutDialog,
         devices,
+        _requestingCameraPermission,
         ::AccountUiState,
     ).stateIn(
         scope = viewModelScope,
@@ -69,11 +71,15 @@ internal class AccountViewModel(
     fun onEvent(event: AccountUiEvent) {
         when (event) {
             AccountUiEvent.OnBackClicked -> _event.trySend(AccountEvent.NavigateBack)
-            AccountUiEvent.OnConnectClicked -> _event.trySend(AccountEvent.NavigateToConnectServer)
+            AccountUiEvent.OnConnectClicked -> _event.trySend(AccountEvent.NavigateToConnectServer())
 
-            AccountUiEvent.OnScanInviteClicked -> {
-                // TODO
+            AccountUiEvent.OnScanInviteClicked -> _requestingCameraPermission.update { true }
+            AccountUiEvent.OnCameraGranted -> if (_requestingCameraPermission.value) {
+                _requestingCameraPermission.update { false }
+                _event.trySend(AccountEvent.NavigateToConnectServer(scanInvite = true))
             }
+
+            AccountUiEvent.OnCameraDenied -> _requestingCameraPermission.update { false }
 
             AccountUiEvent.OnDevicesClicked -> _event.trySend(AccountEvent.NavigateToDevices)
 

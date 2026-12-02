@@ -14,7 +14,7 @@ object AccountRoute : NavKey
 object ChangePasswordRoute : NavKey
 
 @Serializable
-object ConnectServerRoute : NavKey
+data class ConnectServerRoute(val scanInvite: Boolean = false) : NavKey
 
 @Serializable
 object DevicesRoute : NavKey
@@ -22,7 +22,7 @@ object DevicesRoute : NavKey
 fun EntryProviderScope<NavKey>.accountEntries(
     metadata: Map<String, Any> = emptyMap(),
     onOpenChangePassword: () -> Unit,
-    onOpenConnectServer: () -> Unit,
+    onOpenConnectServer: (ConnectServerRoute) -> Unit,
     onOpenDevices: () -> Unit,
     navigateUp: () -> Unit,
 ) {

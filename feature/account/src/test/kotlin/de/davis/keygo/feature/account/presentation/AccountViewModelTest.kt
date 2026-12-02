@@ -9,12 +9,14 @@ import de.davis.keygo.core.sync.domain.model.SyncAccount
 import de.davis.keygo.core.sync.domain.model.SyncError
 import de.davis.keygo.core.sync.domain.repository.SyncRepository
 import de.davis.keygo.core.util.Result
+import de.davis.keygo.feature.account.presentation.models.AccountEvent
 import de.davis.keygo.feature.account.presentation.models.AccountUiEvent
 import de.davis.keygo.feature.account.presentation.models.DevicesSummary
 import de.davis.keygo.feature.account.presentation.models.LogoutDialogState
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
@@ -25,7 +27,9 @@ import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertIs
+import kotlin.test.assertTrue
 import kotlin.time.Instant
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -42,6 +46,35 @@ class AccountViewModelTest {
     fun tearDown() = Dispatchers.resetMain()
 
     private fun viewModel() = AccountViewModel(syncRepository, repository)
+
+    @Test
+    fun `scan invite asks for the camera before opening the scanner`() = runTest(dispatcher) {
+        val vm = viewModel()
+        vm.uiState.launchIn(backgroundScope)
+
+        vm.onEvent(AccountUiEvent.OnScanInviteClicked)
+        assertTrue(vm.uiState.value.requestingCameraPermission)
+
+        vm.onEvent(AccountUiEvent.OnCameraGranted)
+
+        assertFalse(vm.uiState.value.requestingCameraPermission)
+        assertEquals(AccountEvent.NavigateToConnectServer(scanInvite = true), vm.event.first())
+    }
+
+    @Test
+    fun `a denied camera stays on the account screen`() = runTest(dispatcher) {
+        val vm = viewModel()
+        vm.uiState.launchIn(backgroundScope)
+
+        vm.onEvent(AccountUiEvent.OnScanInviteClicked)
+        vm.onEvent(AccountUiEvent.OnCameraDenied)
+        // A grant without a pending request opens nothing.
+        vm.onEvent(AccountUiEvent.OnCameraGranted)
+        vm.onEvent(AccountUiEvent.OnBackClicked)
+
+        assertFalse(vm.uiState.value.requestingCameraPermission)
+        assertEquals(AccountEvent.NavigateBack, vm.event.first())
+    }
 
     @Test
     fun `without a link the state is none`() = runTest(dispatcher) {
