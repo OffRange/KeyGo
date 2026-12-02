@@ -1,32 +1,15 @@
-use super::InviteHash;
-use hmac::{Hmac, KeyInit, Mac};
-use sha2::Sha256;
 use std::fmt::{Display, Formatter};
 use std::str::FromStr;
 use thiserror::Error;
-use zeroize::{Zeroize, ZeroizeOnDrop};
 
+#[cfg(feature = "server")]
 const ALPHABET: &[u8; 32] = b"0123456789ABCDEFGHJKMNPQRSTVWXYZ"; // no I, L, O, U
-
-#[derive(Zeroize, ZeroizeOnDrop)]
-pub struct InvitePepper([u8; 32]);
-
-impl InvitePepper {
-    pub fn new(bytes: &[u8; 32]) -> Self {
-        Self(*bytes)
-    }
-
-    pub fn hash(&self, code: &InviteCode) -> InviteHash {
-        let mut mac = Hmac::<Sha256>::new_from_slice(&self.0).expect("HMAC accepts any key length");
-        mac.update(&code.0);
-        <[u8; 32]>::from(mac.finalize().into_bytes()).into()
-    }
-}
 
 #[derive(Clone, Copy, PartialEq, Eq, Hash)]
 pub struct InviteCode([u8; 12]);
 
 impl InviteCode {
+    #[cfg(feature = "server")]
     pub fn generate() -> Self {
         let mut code = [0; 12];
         getrandom::fill(&mut code).expect("getrandom failed");
@@ -41,7 +24,7 @@ impl InviteCode {
     }
 }
 
-#[derive(Debug, Error)]
+#[derive(Debug, PartialEq, Eq, Error)]
 pub enum ParseInviteCodeError {
     #[error("too short: {0} of 12 characters")]
     TooShort(usize),
@@ -93,34 +76,51 @@ impl Display for InviteCode {
 mod tests {
     use super::*;
 
-    fn pepper(byte: u8) -> InvitePepper {
-        InvitePepper::new(&[byte; 32])
+    fn parse(s: &str) -> Result<String, ParseInviteCodeError> {
+        s.parse::<InviteCode>().map(|code| code.as_str().to_owned())
     }
 
     #[test]
-    fn spellings_of_one_code_hash_alike() {
-        let a: InviteCode = "7KQ2M9XD4HPA".parse().unwrap();
-        let b: InviteCode = "7kq2-m9xd 4hpa".parse().unwrap();
-
-        assert_eq!(pepper(1).hash(&a), pepper(1).hash(&b));
+    fn spellings_of_one_code_parse_alike() {
+        for s in ["7KQ2M9XD4HPA", "7kq2-m9xd 4hpa", "7KQ2-M9XD-4HPA"] {
+            assert_eq!(parse(s), Ok("7KQ2M9XD4HPA".to_owned()), "{s}");
+        }
     }
 
     #[test]
-    fn hash_depends_on_the_pepper() {
+    fn maps_look_alikes() {
+        assert_eq!(parse("OIL2M9XD4HPA"), Ok("0112M9XD4HPA".to_owned()));
+    }
+
+    #[test]
+    fn rejects_malformed_codes() {
+        assert_eq!(
+            parse("7KQ2M9XD4HP"),
+            Err(ParseInviteCodeError::TooShort(11))
+        );
+        assert_eq!(parse("7KQ2M9XD4HPAB"), Err(ParseInviteCodeError::TooLong));
+        assert_eq!(
+            parse("7KQ2M9XD4HPU"),
+            Err(ParseInviteCodeError::InvalidCharacter('U'))
+        );
+        assert_eq!(
+            parse("7KQ2M9XD4HP!"),
+            Err(ParseInviteCodeError::InvalidCharacter('!'))
+        );
+    }
+
+    #[test]
+    fn displays_in_groups_of_four() {
+        let code: InviteCode = "7KQ2M9XD4HPA".parse().unwrap();
+        assert_eq!(code.to_string(), "7KQ2-M9XD-4HPA");
+    }
+
+    #[cfg(feature = "server")]
+    #[test]
+    fn generated_codes_round_trip() {
         let code = InviteCode::generate();
 
-        assert_ne!(pepper(1).hash(&code), pepper(2).hash(&code));
-    }
-
-    #[test]
-    fn hash_is_hmac_sha256_of_the_canonical_code() {
-        let code: InviteCode = "7KQ2-M9XD-4HPA".parse().unwrap();
-        let mut mac = Hmac::<Sha256>::new_from_slice(&[1; 32]).unwrap();
-        mac.update(b"7KQ2M9XD4HPA");
-
-        assert_eq!(
-            pepper(1).hash(&code).as_bytes(),
-            &<[u8; 32]>::from(mac.finalize().into_bytes())
-        );
+        assert_eq!(parse(code.as_str()).as_deref(), Ok(code.as_str()));
+        assert_eq!(parse(&code.to_string()).as_deref(), Ok(code.as_str()));
     }
 }

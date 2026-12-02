@@ -1632,6 +1632,7 @@ dependencies = [
  "thiserror",
  "unicode-normalization",
  "unicode-properties",
+ "url",
  "uuid",
  "zeroize",
 ]
