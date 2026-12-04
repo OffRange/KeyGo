@@ -22,13 +22,16 @@ import androidx.compose.runtime.setValue
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.fragment.app.FragmentActivity
 import androidx.navigation3.runtime.NavKey
-import androidx.navigation3.runtime.deeplink.DeepLinkRequest
 import androidx.navigation3.scene.DialogSceneStrategy
 import de.davis.keygo.app.presentation.component.KeyGoNavigationWrapper
 import de.davis.keygo.app.presentation.navigation.AppNavigator
+import de.davis.keygo.app.presentation.navigation.DeepLink
+import de.davis.keygo.app.presentation.navigation.RejectedLinkDialog
 import de.davis.keygo.app.presentation.navigation.keyGoEntryProvider
+import de.davis.keygo.app.presentation.navigation.launchStack
 import de.davis.keygo.app.presentation.navigation.rememberAppNavigationState
 import de.davis.keygo.app.presentation.navigation.resolveAppShell
+import de.davis.keygo.app.presentation.navigation.toDeepLinkRequest
 import de.davis.keygo.core.presentation.model.RouteDestination
 import de.davis.keygo.core.sync.domain.stepup.StepUpPrompter
 import de.davis.keygo.core.ui.composition.LocalIsInSinglePaneMode
@@ -38,10 +41,6 @@ import de.davis.keygo.core.util.domain.snackbar.SnackbarManager
 import de.davis.keygo.core.util.presentation.snackbar.LocalSnackbarManager
 import de.davis.keygo.core.util.presentation.snackbar.SnackbarHandler
 import de.davis.keygo.core.sync.presentation.stepup.StepUpDialogHost
-import de.davis.keygo.feature.auth.presentation.AuthRoute
-import de.davis.keygo.feature.onboarding.presentation.OnboardingRoute
-import de.davis.keygo.feature.totp.presentation.TotpImportDeepLinkMatcher
-import de.davis.keygo.feature.totp.presentation.TotpImportRedirect
 import org.koin.androidx.viewmodel.ext.android.viewModel
 import org.koin.compose.koinInject
 
@@ -56,6 +55,7 @@ class MainActivity : FragmentActivity() {
 
         // A recreated Activity already restored the tab the request selected.
         if (savedInstanceState == null) viewModel.onIntentAction(intent.action)
+        viewModel.onLaunchLink(intent.toDeepLinkRequest())
 
         splashScreen.setKeepOnScreenCondition {
             viewModel.isReturningUser.value == null
@@ -68,20 +68,36 @@ class MainActivity : FragmentActivity() {
             val isSessionActive by viewModel.isSessionActive.collectAsState()
             val needsAttentionCount by viewModel.needsAttentionCount.collectAsState()
             val requestedTopLevelRoute by viewModel.requestedTopLevelRoute.collectAsState()
+            val incomingDeepLink by viewModel.incomingDeepLink.collectAsState()
+            val rejectedLink by viewModel.rejectedLink.collectAsState()
+            // Only read when the navigation state is first created; after that the saved stack wins.
+            val launchStack = remember { launchStack(viewModel.launchLink, hasAccess, isSessionActive) }
 
             KeyGoTheme {
                 val snackbarManager = koinInject<SnackbarManager>()
                 CompositionLocalProvider(
                     LocalSnackbarManager provides snackbarManager,
                 ) {
-                    App(
-                        hasAccess = hasAccess,
-                        launchRoute = launchRoute(hasAccess),
+                    // Started only to take a link that cannot be read: no gate, just the report.
+                    if (rejectedLink?.closesApp != true) App(
+                        launchStack = launchStack,
                         isSessionActive = isSessionActive,
                         needsAttentionCount = needsAttentionCount,
                         requestedTopLevelRoute = requestedTopLevelRoute,
                         onTopLevelRouteRequestHandled = viewModel::onTopLevelRouteRequestHandled,
+                        incomingDeepLink = incomingDeepLink,
+                        onDeepLinkHandled = viewModel::onDeepLinkHandled,
                     )
+
+                    rejectedLink?.let { rejected ->
+                        RejectedLinkDialog(
+                            pending = rejected.pending,
+                            onDismiss = {
+                                if (rejected.closesApp) finish()
+                                else viewModel.onRejectedLinkDismissed()
+                            },
+                        )
+                    }
                 }
             }
         }
@@ -90,30 +106,23 @@ class MainActivity : FragmentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         viewModel.onIntentAction(intent.action)
+        viewModel.onDeepLink(intent.toDeepLinkRequest())
     }
-
-    private fun launchRoute(hasAccess: Boolean): NavKey =
-        intent.totpImportRedirect() ?: if (hasAccess) AuthRoute() else OnboardingRoute()
-}
-
-private fun Intent.totpImportRedirect(): TotpImportRedirect? {
-    // A DeepLinkRequest with neither a uri nor extras throws, and the launcher intent has no data.
-    val uri = data ?: return null
-    return TotpImportDeepLinkMatcher.match(DeepLinkRequest(uri))?.key
 }
 
 @OptIn(ExperimentalMaterial3AdaptiveApi::class)
 @Composable
 private fun App(
-    hasAccess: Boolean,
-    launchRoute: NavKey,
+    launchStack: List<NavKey>,
     isSessionActive: Boolean,
     needsAttentionCount: Int,
     requestedTopLevelRoute: NavKey?,
     onTopLevelRouteRequestHandled: () -> Unit,
+    incomingDeepLink: DeepLink?,
+    onDeepLinkHandled: () -> Unit,
 ) {
     val navigationState = rememberAppNavigationState(
-        launchRoute = launchRoute,
+        launchStack = launchStack,
         startRoute = RouteDestination.Home,
         topLevelRoutes = TopLevelRoutes,
     )
@@ -128,6 +137,12 @@ private fun App(
         onTopLevelRouteRequestHandled()
     }
 
+    LaunchedEffect(incomingDeepLink) {
+        if (incomingDeepLink == null) return@LaunchedEffect
+        navigator.openDeepLink(incomingDeepLink, isSessionActive)
+        onDeepLinkHandled()
+    }
+
     val windowAdaptiveInfo = currentWindowAdaptiveInfoV2()
     val directive = remember(windowAdaptiveInfo) {
         calculatePaneScaffoldDirective(windowAdaptiveInfo)
@@ -136,7 +151,7 @@ private fun App(
 
     DropAutoSelectedDetailWhenListLeaves(listPaneVisible, navigator)
 
-    val entries = navigationState.toDecoratedEntries(keyGoEntryProvider(navigator, hasAccess))
+    val entries = navigationState.toDecoratedEntries(keyGoEntryProvider(navigator))
     val shell = entries.resolveAppShell(listPaneVisible)
 
     val listDetailStrategy = rememberListDetailSceneStrategy<NavKey>(directive = directive)
@@ -174,8 +189,8 @@ private fun App(
 /**
  * No ARK means the user has to authenticate again, so the session's own state is the whole rule -
  * a session that just ended and a restored process that never had one are the same thing here.
- * [AppNavigator.lock] is what knows when a gate would be wrong, so onboarding and the deep link
- * redirect need no special case. Keyed on what the overlay is showing as well, so it re-decides
+ * [AppNavigator.lock] is what knows when a gate would be wrong, so onboarding and a link waiting
+ * under a gate need no special case. Keyed on what the overlay is showing as well, so it re-decides
  * when that changes under a session that is still ended.
  */
 @Composable

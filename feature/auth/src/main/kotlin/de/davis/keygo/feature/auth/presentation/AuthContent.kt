@@ -1,5 +1,6 @@
 package de.davis.keygo.feature.auth.presentation
 
+import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -56,6 +57,7 @@ import androidx.compose.ui.tooling.preview.PreviewParameterProvider
 import androidx.compose.ui.unit.dp
 import de.davis.keygo.core.ui.components.VisibilityButton
 import de.davis.keygo.core.ui.model.error
+import de.davis.keygo.core.ui.navigation.PendingLink
 import de.davis.keygo.core.ui.theme.KeyGoTheme
 import de.davis.keygo.feature.auth.R
 import de.davis.keygo.feature.auth.presentation.model.AuthState
@@ -67,7 +69,7 @@ import de.davis.keygo.core.item.R as CoreItemR
 fun AuthContent(
     state: AuthState,
     onEvent: (AuthUIEvent) -> Unit,
-    hasPendingTotpImport: Boolean = false,
+    pendingLink: PendingLink? = null,
 ) {
     when (state) {
         is AuthState.Loading -> {
@@ -158,7 +160,7 @@ fun AuthContent(
         is AuthState.Interactable -> InteractableAuthContent(
             state = state,
             onEvent = onEvent,
-            hasPendingTotpImport = hasPendingTotpImport,
+            pendingLink = pendingLink,
         )
     }
 }
@@ -168,7 +170,7 @@ fun AuthContent(
 private fun InteractableAuthContent(
     state: AuthState.Interactable,
     onEvent: (AuthUIEvent) -> Unit,
-    hasPendingTotpImport: Boolean,
+    pendingLink: PendingLink?,
 ) {
     Surface(modifier = Modifier.fillMaxSize()) {
         Box(
@@ -213,9 +215,9 @@ private fun InteractableAuthContent(
                         textAlign = TextAlign.Center,
                     )
 
-                    if (hasPendingTotpImport)
+                    if (pendingLink != null)
                         Text(
-                            text = stringResource(R.string.pending_totp_import_subtitle),
+                            text = stringResource(pendingLink.subtitle()),
                             modifier = Modifier.fillMaxWidth(),
                             textAlign = TextAlign.Center,
                             style = MaterialTheme.typography.bodyMedium,
@@ -442,4 +444,10 @@ private fun AuthContentPreview(@PreviewParameter(AuthStateProvider::class) state
             onEvent = {}
         )
     }
+}
+
+/** What the gate adds under its title while a deep link waits under it. */
+@StringRes
+private fun PendingLink.subtitle(): Int = when (this) {
+    PendingLink.TotpImport -> R.string.pending_totp_import_subtitle
 }

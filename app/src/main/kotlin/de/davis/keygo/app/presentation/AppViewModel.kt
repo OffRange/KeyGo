@@ -3,8 +3,13 @@ package de.davis.keygo.app.presentation
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.navigation3.runtime.NavKey
+import androidx.navigation3.runtime.deeplink.DeepLinkRequest
+import de.davis.keygo.app.presentation.navigation.DeepLink
+import de.davis.keygo.app.presentation.navigation.match
 import de.davis.keygo.core.identity.domain.repository.AccountRepository
 import de.davis.keygo.core.security.domain.Session
+import de.davis.keygo.core.ui.navigation.LinkMatcher
+import de.davis.keygo.core.ui.navigation.PendingLink
 import de.davis.keygo.feature.password_health.domain.PasswordHealthAttention
 import de.davis.keygo.legacy_migration.domain.usecase.HasMainPasswordUseCase
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -20,6 +25,7 @@ internal class AppViewModel(
     private val hasV1Password: HasMainPasswordUseCase,
     session: Session,
     passwordHealthAttention: PasswordHealthAttention,
+    private val linkMatchers: List<LinkMatcher>,
 ) : ViewModel() {
 
     private val _isReturningUser = MutableStateFlow<Boolean?>(null)
@@ -36,6 +42,21 @@ internal class AppViewModel(
     private val _requestedTopLevelRoute = MutableStateFlow<NavKey?>(null)
     val requestedTopLevelRoute = _requestedTopLevelRoute.asStateFlow()
 
+    private val _incomingDeepLink = MutableStateFlow<DeepLink?>(null)
+
+    /** A link that arrived while the app was running, until the navigation has taken it. */
+    val incomingDeepLink = _incomingDeepLink.asStateFlow()
+
+    /** The readable link this Activity was started with, which its launch stack opens. */
+    var launchLink: DeepLink? = null
+        private set
+    private var isLaunchLinkChecked = false
+
+    private val _rejectedLink = MutableStateFlow<RejectedLink?>(null)
+
+    /** A link that could not be read, until the user has dismissed the report. */
+    val rejectedLink = _rejectedLink.asStateFlow()
+
     init {
         viewModelScope.launch {
             _isReturningUser.update { accountRepository.getOrNull() != null || hasV1Password() }
@@ -50,4 +71,47 @@ internal class AppViewModel(
     fun onTopLevelRouteRequestHandled() {
         _requestedTopLevelRoute.value = null
     }
+
+    /**
+     * Checks the link the Activity was started with. Only the first call counts: a recreated
+     * Activity hands in the same intent, and its navigation is restored rather than relaunched.
+     */
+    fun onLaunchLink(request: DeepLinkRequest?) {
+        if (isLaunchLinkChecked) return
+        isLaunchLinkChecked = true
+
+        matchLink(request, closesApp = true) { launchLink = it }
+    }
+
+    fun onDeepLink(request: DeepLinkRequest?) {
+        matchLink(request, closesApp = false) { _incomingDeepLink.value = it }
+    }
+
+    /**
+     * Hands a link the app accepts to [onAccepted] if it could be read, and reports it otherwise.
+     * A request no feature recognises is not a link at all and is ignored.
+     */
+    private inline fun matchLink(
+        request: DeepLinkRequest?,
+        closesApp: Boolean,
+        onAccepted: (DeepLink) -> Unit,
+    ) {
+        val match = request?.let(linkMatchers::match) ?: return
+        if (match.isReadable) onAccepted(DeepLink(match.key, match.kind))
+        else _rejectedLink.value = RejectedLink(match.kind, closesApp)
+    }
+
+    fun onRejectedLinkDismissed() {
+        _rejectedLink.value = null
+    }
+
+    fun onDeepLinkHandled() {
+        _incomingDeepLink.value = null
+    }
 }
+
+/**
+ * A link that could not be read. [closesApp] when the Activity was started only to take it: there
+ * is nothing else to show, so dismissing the report hands back to the app that sent it.
+ */
+internal data class RejectedLink(val pending: PendingLink, val closesApp: Boolean)

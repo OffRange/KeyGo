@@ -28,6 +28,8 @@ import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
 
 @OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(RobolectricTestRunner::class)
@@ -94,6 +96,27 @@ class SelectItemForTotpViewModelTest {
         advanceUntilIdle()
 
         assertEquals(emptySet(), viewModel.state.value.suggestedItemIds)
+    }
+
+    /** No screen validates the link before the gate any more; the picker is where it is refused. */
+    @Test
+    fun `an unreadable code is reported as invalid`() = runVmTest {
+        totpService.infoFromUriResult = null
+
+        val viewModel = buildViewModel()
+        advanceUntilIdle()
+
+        assertTrue(viewModel.state.value.invalidUri)
+    }
+
+    @Test
+    fun `a readable code is not reported as invalid`() = runVmTest {
+        totpService.infoFromUriResult = totpInfo(issuer = "github.com")
+
+        val viewModel = buildViewModel()
+        advanceUntilIdle()
+
+        assertFalse(viewModel.state.value.invalidUri)
     }
 
     // Helpers

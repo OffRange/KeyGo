@@ -22,6 +22,6 @@ fun AuthScreen(route: AuthRoute, onSuccess: () -> Unit) {
     AuthContent(
         state = state,
         onEvent = viewModel::onEvent,
-        hasPendingTotpImport = viewModel.hasPendingTotpImport,
+        pendingLink = route.pending,
     )
 }
