@@ -6,13 +6,13 @@ import androidx.navigation3.runtime.NavKey
 import de.davis.keygo.core.item.domain.alias.newItemId
 import de.davis.keygo.core.item.generated.domain.model.VaultItemType
 import de.davis.keygo.core.presentation.model.RouteDestination
+import de.davis.keygo.core.ui.navigation.PendingLink
 import de.davis.keygo.feature.account.presentation.ChangePasswordRoute
 import de.davis.keygo.feature.auth.presentation.AuthRoute
 import de.davis.keygo.feature.onboarding.presentation.OnboardingRoute
 import de.davis.keygo.feature.password_health.presentation.PasswordHealthRoute
 import de.davis.keygo.feature.settings.presentation.SettingsRoute
 import de.davis.keygo.feature.totp.presentation.SelectItemForTotpRoute
-import de.davis.keygo.core.ui.navigation.PendingLink
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -90,7 +90,7 @@ class AppNavigatorTest {
 
     @Test
     fun `a link waiting under the gate is not displayed until the unlock`() {
-        val navigator = navigator(*launchStack(TOTP_LINK, hasAccess = true, isSessionActive = false).toTypedArray())
+        val navigator = linkLaunched(hasAccess = true)
 
         assertEquals(listOf(AuthRoute(pending = PendingLink.TotpImport)), navigator.displayed)
 
@@ -101,7 +101,7 @@ class AppNavigatorTest {
 
     @Test
     fun `back on a link's gate cannot reach the link`() {
-        val navigator = navigator(*launchStack(TOTP_LINK, hasAccess = true, isSessionActive = false).toTypedArray())
+        val navigator = linkLaunched(hasAccess = true)
 
         navigator.goBack()
 
@@ -113,7 +113,7 @@ class AppNavigatorTest {
 
     @Test
     fun `a link's gate is not gated a second time when the session is still ended`() {
-        val navigator = navigator(*launchStack(TOTP_LINK, hasAccess = true, isSessionActive = false).toTypedArray())
+        val navigator = linkLaunched(hasAccess = true)
 
         navigator.lock()
 
@@ -122,7 +122,7 @@ class AppNavigatorTest {
 
     @Test
     fun `finishing first run reveals the link that waited under it`() {
-        val navigator = navigator(*launchStack(TOTP_LINK, hasAccess = false, isSessionActive = false).toTypedArray())
+        val navigator = linkLaunched(hasAccess = false)
 
         navigator.finishFirstRun()
 
@@ -131,7 +131,7 @@ class AppNavigatorTest {
 
     @Test
     fun `first run holding back a link is displayed alone, so nothing peeks out under it`() {
-        val navigator = navigator(*launchStack(TOTP_LINK, hasAccess = false, isSessionActive = false).toTypedArray())
+        val navigator = linkLaunched(hasAccess = false)
 
         assertEquals(listOf(OnboardingRoute(pending = PendingLink.TotpImport)), navigator.displayed)
     }
@@ -141,7 +141,7 @@ class AppNavigatorTest {
         // Welcome hands back to the display. Popping first run here would land a user who has no
         // account yet on the picker, and the lock would then ask them to unlock an account that
         // does not exist.
-        val navigator = navigator(*launchStack(TOTP_LINK, hasAccess = false, isSessionActive = false).toTypedArray())
+        val navigator = linkLaunched(hasAccess = false)
 
         navigator.goBack()
 
@@ -179,7 +179,7 @@ class AppNavigatorTest {
     @Test
     fun `a link arriving during an earlier link's flow replaces it under a fresh gate`() {
         val navigator = navigator(
-            SelectItemForTotpRoute("otpauth://totp/Other?secret=ABC"),
+            OTHER_LINK_ROUTE,
             TestAssignRoute,
         )
 
@@ -193,7 +193,7 @@ class AppNavigatorTest {
 
     @Test
     fun `a link arriving during an earlier link's flow under a live session replaces it`() {
-        val navigator = navigator(SelectItemForTotpRoute("otpauth://totp/Other?secret=ABC"))
+        val navigator = navigator(OTHER_LINK_ROUTE)
 
         navigator.openDeepLink(TOTP_LINK, isSessionActive = true)
 
@@ -203,7 +203,7 @@ class AppNavigatorTest {
     @Test
     fun `a second link under the gate replaces the one already waiting`() {
         val navigator = navigator(
-            SelectItemForTotpRoute("otpauth://totp/Other?secret=ABC"),
+            OTHER_LINK_ROUTE,
             AuthRoute(pending = PendingLink.TotpImport),
         )
 
@@ -244,7 +244,7 @@ class AppNavigatorTest {
 
     @Test
     fun `back from a revealed link leaves the app instead of reaching the gate it waited under`() {
-        val navigator = navigator(*launchStack(TOTP_LINK, hasAccess = true, isSessionActive = false).toTypedArray())
+        val navigator = linkLaunched(hasAccess = true)
         navigator.unlock()
 
         navigator.goBack()
@@ -807,6 +807,10 @@ class AppNavigatorTest {
 
     private fun unlocked(): AppNavigator = navigator().apply { unlock() }
 
+    /** A cold start with [TOTP_LINK] and no session: the link waits under the gate or first run. */
+    private fun linkLaunched(hasAccess: Boolean): AppNavigator =
+        navigator(*launchStack(TOTP_LINK, hasAccess, isSessionActive = false).toTypedArray())
+
     private companion object {
         val TOP_LEVEL_ROUTES: Set<NavKey> = linkedSetOf(
             RouteDestination.Home,
@@ -819,6 +823,9 @@ class AppNavigatorTest {
             "otpauth://totp/GitHub:me@github.com?secret=JBSWY3DPEHPK3PXP&issuer=github.com"
 
         val TOTP_LINK = DeepLink(SelectItemForTotpRoute(DEEP_LINK_URI), PendingLink.TotpImport)
+
+        /** An earlier link's destination, which a newer one replaces. */
+        val OTHER_LINK_ROUTE = SelectItemForTotpRoute("otpauth://totp/Other?secret=ABC")
     }
 }
 

@@ -15,6 +15,7 @@ import de.davis.keygo.core.item.domain.estimator.PasswordStrengthEstimator
 import de.davis.keygo.core.item.domain.model.PasswordScore
 import de.davis.keygo.core.security.FakeSession
 import de.davis.keygo.core.security.domain.model.CryptographicMode
+import de.davis.keygo.core.ui.navigation.PendingLink
 import de.davis.keygo.feature.autofill.domain.usecase.AutofillActivationStatusUseCase
 import de.davis.keygo.feature.onboarding.presentation.model.OnboardingUiState
 import kotlinx.coroutines.CompletableDeferred
@@ -32,7 +33,6 @@ import kotlinx.coroutines.test.setMain
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
-import de.davis.keygo.core.ui.navigation.PendingLink
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test

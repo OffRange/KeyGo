@@ -1,7 +1,6 @@
 package de.davis.keygo.feature.auth.presentation
 
 import androidx.annotation.StringRes
-import de.davis.keygo.core.ui.navigation.PendingLink
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -58,6 +57,7 @@ import androidx.compose.ui.tooling.preview.PreviewParameterProvider
 import androidx.compose.ui.unit.dp
 import de.davis.keygo.core.ui.components.VisibilityButton
 import de.davis.keygo.core.ui.model.error
+import de.davis.keygo.core.ui.navigation.PendingLink
 import de.davis.keygo.core.ui.theme.KeyGoTheme
 import de.davis.keygo.feature.auth.R
 import de.davis.keygo.feature.auth.presentation.model.AuthState
