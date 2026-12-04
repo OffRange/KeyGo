@@ -32,7 +32,8 @@ internal fun AccountScreen(
 
     AccountContent(
         state = state,
-        onEvent = viewModel::onEvent
+        deleteAccountPassword = viewModel.deleteAccountPassword,
+        onEvent = viewModel::onEvent,
     )
 
     if (state.requestingCameraPermission) RequestCameraPermission(

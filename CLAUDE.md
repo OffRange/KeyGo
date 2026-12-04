@@ -166,8 +166,13 @@ Caddy as TLS proxy; `.env.example` sets `DOMAIN` and signups).
   option has a `KEYGO_*` env var. Secrets are one file each in `KEYGO_SECRETS_DIR`
   (`/run/secrets`): `db_password`, `opaque_setup`, `invite_pepper`, read through typed decoders
   in `secrets.rs`. `init` creates missing ones and never overwrites.
-- **API** — `/health/live`, `/api/v1/meta`, `/api/v1/auth/{register,login}/{start,finish}`.
-  JSON is snake_case. Auth bodies are capped at `MAX_BODY_BYTES` (16 KiB).
+- **API** — `/health/live`, `/api/v1/meta`, `/api/v1/auth/{register,login,step-up}/{start,finish}`,
+  `/api/v1/auth/{token,logout}`, `GET /api/v1/devices`, `DELETE /api/v1/devices/{id}`,
+  `DELETE /api/v1/account`. JSON is snake_case. Auth bodies are capped at `MAX_BODY_BYTES` (16 KiB).
+- **Account deletion** — `DELETE /api/v1/account` requires a fresh sign-in (`FreshAuthenticated`);
+  one `delete from users` cascades to every table the account owns. The client always steps up
+  first (typing the password is the confirmation) and ends the local session; the local vault is
+  kept. Other devices learn of it only as a plain `session_revoked` on their next call.
 - **Registration** — two-step OPAQUE; `start` reserves username/user_id in the unlogged
   `pending_registrations` table (5 min TTL). `user_id` is client-generated (UUID v4) and equals the
   local user id. Unless `KEYGO_ALLOW_SIGNUPS`, an invite is required; invite codes are stored only

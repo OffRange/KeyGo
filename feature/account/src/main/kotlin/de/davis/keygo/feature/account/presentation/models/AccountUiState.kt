@@ -7,4 +7,5 @@ internal data class AccountUiState(
     val logoutDialog: LogoutDialogState = LogoutDialogState.Hidden,
     val devices: DevicesSummary = DevicesSummary.Loading,
     val requestingCameraPermission: Boolean = false,
+    val deleteAccountDialog: DeleteAccountDialogState = DeleteAccountDialogState.Hidden,
 )
