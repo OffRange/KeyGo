@@ -31,7 +31,7 @@ import de.davis.keygo.app.presentation.navigation.keyGoEntryProvider
 import de.davis.keygo.app.presentation.navigation.launchStack
 import de.davis.keygo.app.presentation.navigation.rememberAppNavigationState
 import de.davis.keygo.app.presentation.navigation.resolveAppShell
-import de.davis.keygo.app.presentation.navigation.toDeepLink
+import de.davis.keygo.app.presentation.navigation.toDeepLinkRequest
 import de.davis.keygo.core.presentation.model.RouteDestination
 import de.davis.keygo.core.sync.domain.stepup.StepUpPrompter
 import de.davis.keygo.core.ui.composition.LocalIsInSinglePaneMode
@@ -55,7 +55,7 @@ class MainActivity : FragmentActivity() {
 
         // A recreated Activity already restored the tab the request selected.
         if (savedInstanceState == null) viewModel.onIntentAction(intent.action)
-        viewModel.onLaunchLink(intent.deepLink())
+        viewModel.onLaunchLink(intent.toDeepLinkRequest())
 
         splashScreen.setKeepOnScreenCondition {
             viewModel.isReturningUser.value == null
@@ -106,12 +106,9 @@ class MainActivity : FragmentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         viewModel.onIntentAction(intent.action)
-        viewModel.onDeepLink(intent.deepLink())
+        viewModel.onDeepLink(intent.toDeepLinkRequest())
     }
 }
-
-// A DeepLinkRequest with neither a uri nor extras throws, and the launcher intent has no data.
-private fun Intent.deepLink(): DeepLink? = data?.toDeepLink()
 
 @OptIn(ExperimentalMaterial3AdaptiveApi::class)
 @Composable
