@@ -3,10 +3,12 @@ package de.davis.keygo.app.presentation
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.navigation3.runtime.NavKey
+import androidx.navigation3.runtime.deeplink.DeepLinkRequest
 import de.davis.keygo.app.presentation.navigation.DeepLink
-import de.davis.keygo.app.presentation.navigation.DeepLinkChecker
+import de.davis.keygo.app.presentation.navigation.match
 import de.davis.keygo.core.identity.domain.repository.AccountRepository
 import de.davis.keygo.core.security.domain.Session
+import de.davis.keygo.core.ui.navigation.LinkMatcher
 import de.davis.keygo.core.ui.navigation.PendingLink
 import de.davis.keygo.feature.password_health.domain.PasswordHealthAttention
 import de.davis.keygo.legacy_migration.domain.usecase.HasMainPasswordUseCase
@@ -23,7 +25,7 @@ internal class AppViewModel(
     private val hasV1Password: HasMainPasswordUseCase,
     session: Session,
     passwordHealthAttention: PasswordHealthAttention,
-    private val deepLinkChecker: DeepLinkChecker,
+    private val linkMatchers: List<LinkMatcher>,
 ) : ViewModel() {
 
     private val _isReturningUser = MutableStateFlow<Boolean?>(null)
@@ -74,22 +76,29 @@ internal class AppViewModel(
      * Checks the link the Activity was started with. Only the first call counts: a recreated
      * Activity hands in the same intent, and its navigation is restored rather than relaunched.
      */
-    fun onLaunchLink(link: DeepLink?) {
+    fun onLaunchLink(request: DeepLinkRequest?) {
         if (isLaunchLinkChecked) return
         isLaunchLinkChecked = true
 
-        checkLink(link, closesApp = true) { launchLink = it }
+        matchLink(request, closesApp = true) { launchLink = it }
     }
 
-    fun onDeepLink(link: DeepLink?) {
-        checkLink(link, closesApp = false) { _incomingDeepLink.value = it }
+    fun onDeepLink(request: DeepLinkRequest?) {
+        matchLink(request, closesApp = false) { _incomingDeepLink.value = it }
     }
 
-    /** Hands a readable [link] to [onAccepted], and reports an unreadable one instead. */
-    private inline fun checkLink(link: DeepLink?, closesApp: Boolean, onAccepted: (DeepLink) -> Unit) {
-        if (link == null) return
-        if (deepLinkChecker.isReadable(link)) onAccepted(link)
-        else _rejectedLink.value = RejectedLink(link.pending, closesApp)
+    /**
+     * Hands a link the app accepts to [onAccepted] if it could be read, and reports it otherwise.
+     * A request no feature recognises is not a link at all and is ignored.
+     */
+    private inline fun matchLink(
+        request: DeepLinkRequest?,
+        closesApp: Boolean,
+        onAccepted: (DeepLink) -> Unit,
+    ) {
+        val match = request?.let(linkMatchers::match) ?: return
+        if (match.isReadable) onAccepted(DeepLink(match.key, match.kind))
+        else _rejectedLink.value = RejectedLink(match.kind, closesApp)
     }
 
     fun onRejectedLinkDismissed() {

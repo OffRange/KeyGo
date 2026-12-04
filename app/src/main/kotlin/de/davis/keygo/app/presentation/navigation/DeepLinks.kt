@@ -1,28 +1,29 @@
 package de.davis.keygo.app.presentation.navigation
 
-import android.net.Uri
+import android.content.Intent
 import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.runtime.deeplink.DeepLinkRequest
+import androidx.navigation3.runtime.deeplink.invoke
+import de.davis.keygo.core.ui.navigation.LinkMatch
+import de.davis.keygo.core.ui.navigation.LinkMatcher
 import de.davis.keygo.core.ui.navigation.PendingLink
 import de.davis.keygo.feature.auth.presentation.AuthRoute
 import de.davis.keygo.feature.onboarding.presentation.OnboardingRoute
-import de.davis.keygo.feature.totp.presentation.TotpImportDeepLinkMatcher
 
-/** A link the app was opened with: where it leads, and what the gate in front of it says. */
+/** A readable link the app was opened with: where it leads, and what the gate in front of it says. */
 data class DeepLink(val destination: NavKey, val pending: PendingLink)
 
-/** Every link the app accepts, each with its manifest intent filter. The first match wins. */
-private val deepLinkMatchers: List<(DeepLinkRequest) -> DeepLink?> = listOf(
-    { request ->
-        TotpImportDeepLinkMatcher.match(request)?.key
-            ?.let { DeepLink(it, PendingLink.TotpImport) }
-    },
-)
+/**
+ * The request an [Intent] carries, or null for one with nothing to match: a plain launch has no
+ * data, and a [DeepLinkRequest] with neither a uri nor extras throws.
+ */
+fun Intent.toDeepLinkRequest(): DeepLinkRequest? =
+    if (data == null && extras == null) null
+    else DeepLinkRequest(this)
 
-fun Uri.toDeepLink(): DeepLink? {
-    val request = DeepLinkRequest(this)
-    return deepLinkMatchers.firstNotNullOfOrNull { match -> match(request) }
-}
+/** Asks every feature's matcher in turn, first match wins. */
+fun List<LinkMatcher>.match(request: DeepLinkRequest): LinkMatch? =
+    firstNotNullOfOrNull { matcher -> matcher.match(request) }
 
 /**
  * The overlay the app opens on. A link opened under a live session goes straight to its

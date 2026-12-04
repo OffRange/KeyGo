@@ -1,24 +1,32 @@
-package de.davis.keygo.app.presentation.navigation
+package de.davis.keygo.feature.totp.presentation
 
 import androidx.core.net.toUri
 import androidx.navigation3.runtime.deeplink.DeepLinkRequest
-import de.davis.keygo.feature.totp.presentation.TotpImportDeepLinkMatcher
-import de.davis.keygo.feature.totp.presentation.SelectItemForTotpRoute
+import de.davis.keygo.core.ui.navigation.PendingLink
+import de.davis.keygo.feature.totp.domain.usecase.IsReadableTotpUriUseCase
+import de.davis.keygo.rust.FakeTotpService
+import de.davisalessandro.keygo.rust.Algorithm
+import de.davisalessandro.keygo.rust.TotpInfo
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 /** An `otpauth://` link has to reach the import picker whole: label and query parameters intact. */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
-class TotpImportDeepLinkTest {
+class TotpImportDeepLinkMatcherTest {
+
+    private val totpService = FakeTotpService()
+    private val matcher = TotpImportDeepLinkMatcher(IsReadableTotpUriUseCase(totpService))
 
     private fun match(uri: String): SelectItemForTotpRoute? =
-        TotpImportDeepLinkMatcher.match(DeepLinkRequest(uri.toUri()))?.key
+        matcher.match(DeepLinkRequest(uri.toUri()))?.key as SelectItemForTotpRoute?
 
     @Test
     fun `a single query parameter round trips`() {
@@ -103,6 +111,27 @@ class TotpImportDeepLinkTest {
     }
 
     @Test
+    fun `a link the parser reads is matched as a readable import`() {
+        totpService.infoFromUriResult = TOTP_INFO
+
+        val match = assertNotNull(matcher.match(DeepLinkRequest(DEEP_LINK_URI.toUri())))
+
+        assertTrue(match.isReadable)
+        assertEquals(PendingLink.TotpImport, match.kind)
+    }
+
+    /** Still a match, so the app reports it as a broken import rather than opening as normal. */
+    @Test
+    fun `a link the parser rejects is matched as unreadable`() {
+        totpService.infoFromUriResult = null
+
+        val match = assertNotNull(matcher.match(DeepLinkRequest(DEEP_LINK_URI.toUri())))
+
+        assertFalse(match.isReadable)
+        assertEquals(PendingLink.TotpImport, match.kind)
+    }
+
+    @Test
     fun `the manifest's intent filter and the parser agree`() {
         assertEquals("otpauth", TotpImportDeepLinkMatcher.SCHEME)
         assertEquals("totp", TotpImportDeepLinkMatcher.HOST)
@@ -111,5 +140,14 @@ class TotpImportDeepLinkTest {
     private companion object {
         const val DEEP_LINK_URI =
             "otpauth://totp/GitHub:me@github.com?secret=JBSWY3DPEHPK3PXP&issuer=github.com"
+
+        val TOTP_INFO = TotpInfo(
+            secret = "JBSWY3DPEHPK3PXP",
+            issuer = "github.com",
+            accountName = "me@github.com",
+            algorithm = Algorithm.SHA1,
+            digits = 6,
+            period = 30,
+        )
     }
 }
