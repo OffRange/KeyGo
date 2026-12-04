@@ -3,7 +3,6 @@ package de.davis.keygo.app.presentation
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.navigation3.runtime.NavKey
-import de.davis.keygo.app.presentation.navigation.CheckedLink
 import de.davis.keygo.app.presentation.navigation.DeepLink
 import de.davis.keygo.app.presentation.navigation.DeepLinkChecker
 import de.davis.keygo.core.identity.domain.repository.AccountRepository
@@ -79,23 +78,18 @@ internal class AppViewModel(
         if (isLaunchLinkChecked) return
         isLaunchLinkChecked = true
 
-        when (val checked = link?.let(deepLinkChecker::check)) {
-            is CheckedLink.Accepted -> launchLink = checked.link
-            is CheckedLink.Rejected ->
-                _rejectedLink.value = RejectedLink(checked.pending, closesApp = true)
-
-            null -> Unit
-        }
+        checkLink(link, closesApp = true) { launchLink = it }
     }
 
     fun onDeepLink(link: DeepLink?) {
-        when (val checked = link?.let(deepLinkChecker::check)) {
-            is CheckedLink.Accepted -> _incomingDeepLink.value = checked.link
-            is CheckedLink.Rejected ->
-                _rejectedLink.value = RejectedLink(checked.pending, closesApp = false)
+        checkLink(link, closesApp = false) { _incomingDeepLink.value = it }
+    }
 
-            null -> Unit
-        }
+    /** Hands a readable [link] to [onAccepted], and reports an unreadable one instead. */
+    private inline fun checkLink(link: DeepLink?, closesApp: Boolean, onAccepted: (DeepLink) -> Unit) {
+        if (link == null) return
+        if (deepLinkChecker.isReadable(link)) onAccepted(link)
+        else _rejectedLink.value = RejectedLink(link.pending, closesApp)
     }
 
     fun onRejectedLinkDismissed() {

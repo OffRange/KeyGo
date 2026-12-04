@@ -1,6 +1,5 @@
 package de.davis.keygo.feature.auth.presentation
 
-import de.davis.keygo.core.ui.navigation.PendingLink
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -46,9 +45,6 @@ internal class AuthViewModel(
     private val unlockWithPassword: UnlockWithPasswordUseCase,
     private val createAllAccesses: CreateAccessUseCase,
 ) : ViewModel() {
-    /** The deep link waiting under this gate, so the gate can say what it unlocks. */
-    val pendingLink: PendingLink? = authRoute.pending
-
     private val passwordTextFieldState = TextFieldState()
 
     private val _uiState = MutableStateFlow<AuthState>(AuthState.Loading)

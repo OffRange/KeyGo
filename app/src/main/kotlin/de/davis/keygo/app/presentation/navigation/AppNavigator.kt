@@ -17,13 +17,6 @@ import de.davis.keygo.feature.onboarding.presentation.OnboardingRoute
  */
 class AppNavigator(val state: AppNavigationState) {
 
-    /**
-     * True while the overlay is showing a screen that runs before there is a session, so a locked
-     * session is what it is there for rather than a reason to gate it. The import flow is not one
-     * of these: it only ever runs after an unlock, so a session that ends under it does gate it.
-     */
-    private val runsWithoutSession: Boolean get() = state.isCovered
-
     /** The one choke point every gated mutator below shares, so none can forget the check. */
     private inline fun whenUnlocked(action: () -> Unit) {
         if (!state.isGated) action()
@@ -74,7 +67,7 @@ class AppNavigator(val state: AppNavigationState) {
      * session is already up, which covers both a gate already in place and the caller re-firing.
      */
     fun lock() {
-        if (runsWithoutSession) return
+        if (state.isCovered) return
         pushOntoOverlay(AuthRoute())
     }
 
@@ -102,7 +95,7 @@ class AppNavigator(val state: AppNavigationState) {
     fun openDeepLink(link: DeepLink, isSessionActive: Boolean) {
         val overlay = state.overlayStack
         if (state.isCovered) {
-            repeat(overlay.lastIndex) { overlay.removeAt(0) }
+            overlay.subList(0, overlay.lastIndex).clear()
             overlay.add(0, link.destination)
             return
         }

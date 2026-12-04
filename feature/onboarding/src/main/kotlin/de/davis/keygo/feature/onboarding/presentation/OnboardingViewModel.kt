@@ -51,7 +51,6 @@ internal class OnboardingViewModel(
     private val createAccess: CreateAccessUseCase,
 ) : ViewModel() {
 
-
     private val stepsToSkip = MutableStateFlow<Set<OnboardingStep>>(emptySet())
 
     private fun calculateStepsToSkip() {

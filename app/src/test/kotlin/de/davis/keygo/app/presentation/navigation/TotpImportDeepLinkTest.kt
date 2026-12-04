@@ -72,18 +72,18 @@ class TotpImportDeepLinkTest {
     }
 
     /**
-     * An incomplete link still opens the picker, carrying the link as it arrived, so the picker's
-     * own parse reports it after the unlock instead of the app opening as if nothing was sent.
+     * An incomplete link still matches, carrying the link as it arrived, so the app's check reports
+     * it instead of the app opening as if nothing was sent.
      */
     @Test
-    fun `a link with no query is passed on as it arrived, for the picker to reject`() {
+    fun `a link with no query is passed on as it arrived, to be rejected`() {
         val key = assertNotNull(match("otpauth://totp/Example:me@example.com"))
 
         assertEquals("otpauth://totp/Example:me@example.com", key.totpUri)
     }
 
     @Test
-    fun `a link with no label is passed on as it arrived, for the picker to reject`() {
+    fun `a link with no label is passed on as it arrived, to be rejected`() {
         val key = assertNotNull(match("otpauth://totp?secret=ABC"))
 
         assertEquals("otpauth://totp?secret=ABC", key.totpUri)

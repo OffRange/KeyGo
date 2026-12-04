@@ -70,6 +70,8 @@ class MainActivity : FragmentActivity() {
             val requestedTopLevelRoute by viewModel.requestedTopLevelRoute.collectAsState()
             val incomingDeepLink by viewModel.incomingDeepLink.collectAsState()
             val rejectedLink by viewModel.rejectedLink.collectAsState()
+            // Only read when the navigation state is first created; after that the saved stack wins.
+            val launchStack = remember { launchStack(viewModel.launchLink, hasAccess, isSessionActive) }
 
             KeyGoTheme {
                 val snackbarManager = koinInject<SnackbarManager>()
@@ -78,7 +80,7 @@ class MainActivity : FragmentActivity() {
                 ) {
                     // Started only to take a link that cannot be read: no gate, just the report.
                     if (rejectedLink?.closesApp != true) App(
-                        launchStack = launchStack(viewModel.launchLink, hasAccess, isSessionActive),
+                        launchStack = launchStack,
                         isSessionActive = isSessionActive,
                         needsAttentionCount = needsAttentionCount,
                         requestedTopLevelRoute = requestedTopLevelRoute,
