@@ -19,6 +19,7 @@ getrandom = { workspace = true, optional = true }
 sha2 = { workspace = true, optional = true, features = ["zeroize"] }
 zeroize = { workspace = true, features = ["derive"] }
 unicode-normalization = "0.1.25"
+url = "2.5.8"
 unicode-properties = { version = "0.1.4", default-features = false, features = ["general-category"] }
 
 [dev-dependencies]

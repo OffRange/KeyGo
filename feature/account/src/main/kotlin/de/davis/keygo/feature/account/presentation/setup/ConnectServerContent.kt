@@ -39,6 +39,7 @@ import de.davis.keygo.feature.account.presentation.setup.model.ServerCheck
 import de.davis.keygo.feature.account.presentation.setup.model.SignInCheck
 import de.davis.keygo.feature.account.presentation.setup.model.SignInOrOutState
 import de.davis.keygo.feature.account.presentation.setup.model.SignInState
+import de.davis.keygo.feature.account.presentation.setup.model.TrustServerState
 import de.davis.keygo.feature.account.presentation.setup.model.stepsFor
 import de.davis.keygo.feature.account.presentation.setup.transformation.UsernameInputTransformation
 
@@ -82,6 +83,10 @@ internal fun ConnectServerContent(
                 onEvent = onEvent,
             )
 
+            ConnectServerStep.TrustServer -> TrustServerContent(
+                state = state.trustServerState,
+            )
+
             ConnectServerStep.ChooseUsername -> ChooseUsernameContent(
                 state = state.chooseUsernameState,
                 usernameInputTransformation = usernameInputTransformation,
@@ -110,6 +115,7 @@ private val ConnectServerStep.continueLabel: Int
     get() = when (this) {
         ConnectServerStep.ConfirmPassword -> R.string.create_account
         ConnectServerStep.SignIn -> R.string.sign_in
+        ConnectServerStep.TrustServer -> R.string.trust_server_continue
         else -> R.string.continue_step
     }
 
@@ -125,6 +131,11 @@ private val ConnectServerStep.secondaryAction: SecondaryAction?
             label = R.string.connect_server_scan_invite,
             event = ConnectServerUiEvent.ScanInvite,
             icon = Icons.Default.QrCodeScanner,
+        )
+
+        ConnectServerStep.TrustServer -> SecondaryAction(
+            label = R.string.trust_server_abort,
+            event = ConnectServerUiEvent.Back,
         )
 
         ConnectServerStep.SignInOrOut,
@@ -173,6 +184,12 @@ private class ConnectServerUiStateProvider : PreviewParameterProvider<ConnectSer
                 serverVersion = "0.4.0",
                 signupsOpen = false,
             ),
+            trustServerState = TrustServerState(
+                serverHost = "vault.example.org",
+                serverUrl = "https://vault.example.org",
+                serverVersion = "0.4.0",
+                signupsOpen = false,
+            ),
             chooseUsernameState = ChooseUsernameState(
                 usernameTextFieldState = TextFieldState("ada"),
                 inviteTextFieldState = TextFieldState("K7QM2XRA9F3T"),
@@ -192,6 +209,7 @@ private class ConnectServerUiStateProvider : PreviewParameterProvider<ConnectSer
             step = it,
             steps = stepsFor(
                 choice = if (it == ConnectServerStep.SignIn) AccountChoice.SignIn else null,
+                fromInvite = it == ConnectServerStep.TrustServer,
             ),
         )
     }

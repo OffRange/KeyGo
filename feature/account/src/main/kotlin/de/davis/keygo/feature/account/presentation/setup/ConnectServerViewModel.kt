@@ -1,6 +1,7 @@
 package de.davis.keygo.feature.account.presentation.setup
 
 import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.runtime.snapshotFlow
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -15,7 +16,10 @@ import de.davis.keygo.core.util.fold
 import de.davis.keygo.core.util.getOrNull
 import de.davis.keygo.core.util.onFailure
 import de.davis.keygo.core.util.onSuccess
+import de.davis.keygo.feature.account.domain.model.InviteError
 import de.davis.keygo.feature.account.domain.model.ServerAddress
+import de.davis.keygo.feature.account.domain.usecase.VerifyInviteLinksUseCase
+import de.davis.keygo.feature.account.presentation.ConnectServerRoute
 import de.davis.keygo.feature.account.presentation.setup.mapper.toFound
 import de.davis.keygo.feature.account.presentation.setup.mapper.toPasswordCheck
 import de.davis.keygo.feature.account.presentation.setup.mapper.toServerCheck
@@ -32,12 +36,15 @@ import de.davis.keygo.feature.account.presentation.setup.model.ServerCheck
 import de.davis.keygo.feature.account.presentation.setup.model.SignInCheck
 import de.davis.keygo.feature.account.presentation.setup.model.SignInOrOutState
 import de.davis.keygo.feature.account.presentation.setup.model.SignInState
+import de.davis.keygo.feature.account.presentation.setup.model.TrustServerState
 import de.davis.keygo.feature.account.presentation.setup.model.UsernameCheck
 import de.davis.keygo.feature.account.presentation.setup.model.stepsFor
 import de.davis.keygo.rust.username.UsernameValidator
 import de.davis.keygo.rust.username.validateWithResult
+import de.davisalessandro.keygo.rust.InviteLink
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.FlowPreview
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -53,13 +60,16 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.transformLatest
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import org.koin.core.annotation.InjectedParam
 import org.koin.core.annotation.KoinViewModel
 import kotlin.time.Duration.Companion.milliseconds
 
 @KoinViewModel
 internal class ConnectServerViewModel(
+    @InjectedParam route: ConnectServerRoute,
     private val syncRepository: SyncRepository,
     private val usernameValidator: UsernameValidator,
+    private val verifyInvite: VerifyInviteLinksUseCase,
     private val register: RegisterUseCase,
     private val session: Session,
 ) : ViewModel() {
@@ -129,6 +139,9 @@ internal class ConnectServerViewModel(
     // --- Rejected by the server on register ---
     private val _rejection = MutableStateFlow<Rejection?>(null)
     private val _inviteRequiredBy = MutableStateFlow<String?>(null)
+    private val _inviteScan = MutableStateFlow(
+        if (route.scanInvite) InviteScan.Scanning else InviteScan.Closed,
+    )
 
     private fun fields() = Fields(
         address = addressTextFieldState.text.toString(),
@@ -151,6 +164,7 @@ internal class ConnectServerViewModel(
         _fields,
         _rejection,
         _inviteRequiredBy,
+        _inviteScan,
         ::uiState,
     ).stateIn(
         scope = viewModelScope,
@@ -165,6 +179,7 @@ internal class ConnectServerViewModel(
             fields = fields(),
             rejection = null,
             inviteRequiredBy = null,
+            inviteScan = _inviteScan.value,
         ),
     )
 
@@ -178,6 +193,7 @@ internal class ConnectServerViewModel(
         fields: Fields,
         rejection: Rejection?,
         inviteRequiredBy: String?,
+        inviteScan: InviteScan,
     ) = ConnectServerUiState(
         enterDomainState = EnterDomainState(
             addressTextFieldState = addressTextFieldState,
@@ -189,12 +205,18 @@ internal class ConnectServerViewModel(
             serverVersion = (check as? ServerCheck.Found)?.version,
             signupsOpen = !inviteRequired(check, inviteRequiredBy),
         ),
+        trustServerState = TrustServerState(
+            serverHost = fields.address,
+            serverUrl = (check as? ServerCheck.Found)?.serverUrl ?: (scheme.orEmpty() + fields.address),
+            serverVersion = (check as? ServerCheck.Found)?.version,
+            signupsOpen = (check as? ServerCheck.Found)?.let { !it.inviteOnly },
+        ),
         chooseUsernameState = ChooseUsernameState(
             usernameTextFieldState = usernameTextFieldState,
             inviteTextFieldState = inviteTextFieldState,
             serverHost = fields.address,
-            serverInviteRequired = inviteRequired(check, inviteRequiredBy),
-            inviteEditable = true,
+            serverInviteRequired = route.fromInvite || inviteRequired(check, inviteRequiredBy),
+            inviteEditable = !route.fromInvite,
             allowedUsernameChars = allowedUsernameChars,
             usernameCheck = rejection.usernameCheck(fields.username) ?: usernameCheck,
             inviteError = inviteError(check, fields.invite, rejection, inviteRequiredBy),
@@ -221,6 +243,8 @@ internal class ConnectServerViewModel(
             rejection,
             inviteRequiredBy,
         ),
+        scanInvite = inviteScan == InviteScan.Scanning || inviteScan == InviteScan.Verifying,
+        inviteScanError = (inviteScan as? InviteScan.Failed)?.error,
     )
 
     private fun canContinue(
@@ -233,7 +257,8 @@ internal class ConnectServerViewModel(
         rejection: Rejection?,
         inviteRequiredBy: String?,
     ): Boolean = when (step) {
-        ConnectServerStep.EnterDomain -> check is ServerCheck.Found &&
+        ConnectServerStep.EnterDomain,
+        ConnectServerStep.TrustServer -> check is ServerCheck.Found &&
                 check.serverUrl == address(fields.address, scheme).getOrNull()?.origin
 
         // The step has no continue button: picking an option moves on.
@@ -303,7 +328,9 @@ internal class ConnectServerViewModel(
 
             is ConnectServerUiEvent.SchemeChanged -> _detectedScheme.update { event.scheme }
 
-            ConnectServerUiEvent.ScanInvite -> _event.trySend(ConnectServerEvent.OpenInviteScanner)
+            ConnectServerUiEvent.ScanInvite -> _inviteScan.update { InviteScan.Scanning }
+            ConnectServerUiEvent.CloseScan -> closeScan()
+            is ConnectServerUiEvent.CodesScanned -> onCodesScanned(event.codes)
         }
     }
 
@@ -311,6 +338,33 @@ internal class ConnectServerViewModel(
         viewModelScope.launch {
             session.isActive.filter { !it }.collect { clearSecrets() }
         }
+    }
+
+    private var inviteVerification: Job? = null
+    private fun onCodesScanned(codes: List<String>) {
+        if (_inviteScan.value != InviteScan.Scanning) return
+
+        _inviteScan.update { InviteScan.Verifying }
+        inviteVerification = viewModelScope.launch {
+            verifyInvite(codes).onSuccess { invite ->
+                _inviteScan.update { InviteScan.Closed }
+                useInvite(invite)
+            }.onFailure { error -> _inviteScan.update { InviteScan.Failed(error) } }
+        }
+    }
+
+    private fun closeScan() {
+        inviteVerification?.cancel()
+        inviteVerification = null
+        _inviteScan.update { InviteScan.Closed }
+    }
+
+    private fun useInvite(invite: InviteLink) {
+        val scheme = invite.serverUrl.substringBefore("://")
+        _detectedScheme.update { "$scheme://" }
+        addressTextFieldState.setTextAndPlaceCursorAtEnd(invite.serverUrl.substringAfter("://"))
+        inviteTextFieldState.setTextAndPlaceCursorAtEnd(invite.code)
+        _route.update { Route(step = ConnectServerStep.TrustServer, fromInvite = true) }
     }
 
     private fun continueStep() = when (_route.value.step) {
@@ -420,7 +474,10 @@ internal class ConnectServerViewModel(
         _route.update { it.moveBy(-1) }
         if (leaving == ConnectServerStep.ConfirmPassword || leaving == ConnectServerStep.SignIn)
             clearPassword()
-        if (_route.value.step == ConnectServerStep.EnterDomain) _rejection.update { null }
+        if (_route.value.step == ConnectServerStep.EnterDomain) {
+            _rejection.update { null }
+            if (_route.value.fromInvite) _route.update { Route() }
+        }
     }
 
     private suspend fun check(address: ServerAddress): ServerCheck =
@@ -428,6 +485,14 @@ internal class ConnectServerViewModel(
             onSuccess = { it.toFound(address) },
             onFailure = { ServerCheck.Failed(it) },
         )
+
+    private sealed interface InviteScan {
+        data object Closed : InviteScan
+        data object Scanning : InviteScan
+
+        data object Verifying : InviteScan
+        data class Failed(val error: InviteError) : InviteScan
+    }
 
     private sealed interface Rejection {
         data class Username(val username: String, val error: SyncError) : Rejection
@@ -441,8 +506,9 @@ internal class ConnectServerViewModel(
     private data class Route(
         val step: ConnectServerStep = ConnectServerStep.EnterDomain,
         val choice: AccountChoice? = null,
+        val fromInvite: Boolean = false,
     ) {
-        val steps: List<ConnectServerStep> = stepsFor(choice)
+        val steps: List<ConnectServerStep> = stepsFor(choice, fromInvite)
 
         fun moveBy(offset: Int): Route =
             copy(step = steps.getOrNull(steps.indexOf(step) + offset) ?: step)

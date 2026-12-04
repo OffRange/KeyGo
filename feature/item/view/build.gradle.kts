@@ -14,6 +14,7 @@ dependencies {
     implementation(projects.core.ui)
     implementation(projects.core.item)
     implementation(projects.core.security)
+    implementation(projects.core.qrScanner)
     implementation(projects.feature.item.core)
     implementation(projects.feature.totp)
 

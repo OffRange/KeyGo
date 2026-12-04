@@ -5,6 +5,7 @@ internal enum class ConnectServerStep {
 
     //ConfirmServer,
     SignInOrOut,
+    TrustServer,
     ChooseUsername,
     ConfirmPassword,
     SignIn,
@@ -23,8 +24,18 @@ private val createAccountSteps = listOf(
     ConnectServerStep.ConfirmPassword,
 )
 
-internal fun stepsFor(choice: AccountChoice?): List<ConnectServerStep> = when (choice) {
-    AccountChoice.SignIn -> signInSteps
-    AccountChoice.CreateAccount,
-    null -> createAccountSteps
+private val createAccountWithInviteSteps = listOf(
+    ConnectServerStep.EnterDomain,
+    ConnectServerStep.TrustServer,
+    ConnectServerStep.ChooseUsername,
+    ConnectServerStep.ConfirmPassword,
+)
+
+internal fun stepsFor(
+    choice: AccountChoice?,
+    fromInvite: Boolean = false,
+): List<ConnectServerStep> = when {
+    fromInvite -> createAccountWithInviteSteps
+    choice == AccountChoice.SignIn -> signInSteps
+    else -> createAccountSteps
 }

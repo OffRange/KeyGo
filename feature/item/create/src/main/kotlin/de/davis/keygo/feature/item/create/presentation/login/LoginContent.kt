@@ -43,6 +43,7 @@ import de.davis.keygo.core.item.domain.model.Vault
 import de.davis.keygo.core.item.domain.model.VaultMetadata
 import de.davis.keygo.core.item.generated.domain.model.VaultItemType
 import de.davis.keygo.core.item.presentation.StrengthIndicator
+import de.davis.keygo.core.qr_scanner.presentation.QRScanner
 import de.davis.keygo.core.ui.text.transformation.rememberSchemeStrippingTransformation
 import de.davis.keygo.core.ui.theme.KeyGoTheme
 import de.davis.keygo.core.ui.theme.secretTextStyle
@@ -68,7 +69,6 @@ import de.davis.keygo.feature.item.create.presentation.model.ItemUiState
 import de.davis.keygo.feature.item.create.presentation.model.SharedItemState
 import de.davis.keygo.feature.item.create.presentation.model.VaultsState
 import de.davis.keygo.feature.item.create.presentation.password.GeneratePasswordModalBottomSheet
-import de.davis.keygo.feature.totp.presentation.component.QRScanner
 import de.davis.keygo.feature.totp.presentation.component.TotpParseErrorDialog
 import de.davis.keygo.core.item.R as CoreItemR
 import de.davis.keygo.feature.item.core.R as ItemCoreR

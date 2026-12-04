@@ -43,8 +43,15 @@ class FakeSyncRepository(
 
     var deleteAccountGate: CompletableDeferred<Unit>? = null
 
-    override suspend fun checkServer(serverUrl: String): Result<ServerInfo, SyncError> =
-        error("checkServer is not faked")
+    /** When unset, checkServer fails the test: most callers never reach a server. */
+    var checkServerResult: Result<ServerInfo, SyncError>? = null
+    val checkedServers = mutableListOf<String>()
+
+    override suspend fun checkServer(serverUrl: String): Result<ServerInfo, SyncError> {
+        val result = checkNotNull(checkServerResult) { "checkServer is not faked" }
+        checkedServers += serverUrl
+        return result
+    }
 
     override suspend fun register(
         serverUrl: String,
