@@ -32,6 +32,7 @@ internal class SelectItemForTotpViewModel(
     init {
         totpService.getInfoFromUriWithResult(totpUri).onFailure { failure ->
             Log.e(TAG, "Error parsing TOTP URI: $failure")
+            _state.update { it.copy(invalidUri = true) }
         }.onSuccess { info ->
             viewModelScope.launch {
                 val suggested = suggestedItemIdsFor(info)

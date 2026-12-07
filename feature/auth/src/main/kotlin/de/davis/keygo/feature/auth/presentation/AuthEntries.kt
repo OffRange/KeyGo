@@ -5,9 +5,9 @@ import androidx.navigation3.runtime.NavKey
 
 fun EntryProviderScope<NavKey>.authEntries(
     metadata: Map<String, Any> = emptyMap(),
-    onSuccess: (String?) -> Unit,
+    onSuccess: () -> Unit,
 ) {
     entry<AuthRoute>(metadata = metadata) { route ->
-        AuthScreen(route = route, onSuccess = { onSuccess(route.uri) })
+        AuthScreen(route = route, onSuccess = onSuccess)
     }
 }

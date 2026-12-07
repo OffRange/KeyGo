@@ -5,7 +5,6 @@ import androidx.navigation3.runtime.NavKey
 import de.davis.keygo.core.presentation.model.RouteDestination
 import de.davis.keygo.feature.auth.presentation.AuthRoute
 import de.davis.keygo.feature.onboarding.presentation.OnboardingRoute
-import de.davis.keygo.feature.totp.presentation.TotpImportRedirect
 
 /**
  * Handles navigation events by updating [AppNavigationState]. Everything the UI can do to the back
@@ -18,27 +17,9 @@ import de.davis.keygo.feature.totp.presentation.TotpImportRedirect
  */
 class AppNavigator(val state: AppNavigationState) {
 
-    /**
-     * True while [lock]'s gate is the overlay's top entry. Derived, so a restored gate reports
-     * itself. The type is what decides it: the `otpauth://` import shares this stack, so neither
-     * emptiness nor depth tells a gate from an import screen back may legitimately pop.
-     */
-    private val isGated: Boolean get() = state.overlayStack.lastOrNull() is AuthRoute
-
-    /**
-     * True while the overlay is showing a screen that runs before there is a session, so a locked
-     * session is what it is there for rather than a reason to gate it. The import flow is not one
-     * of these: it only ever runs after an unlock, so a session that ends under it does gate it.
-     */
-    private val runsWithoutSession: Boolean
-        get() = when (state.overlayStack.lastOrNull()) {
-            is AuthRoute, is OnboardingRoute, is TotpImportRedirect -> true
-            else -> false
-        }
-
     /** The one choke point every gated mutator below shares, so none can forget the check. */
     private inline fun whenUnlocked(action: () -> Unit) {
-        if (!isGated) action()
+        if (!state.isGated) action()
     }
 
     fun navigate(route: NavKey) = whenUnlocked {
@@ -67,17 +48,6 @@ class AppNavigator(val state: AppNavigationState) {
     }
 
     /**
-     * Replaces the overlay with [route], so back from it leaves the app. Deliberately not gated,
-     * unlike [pushOntoOverlay]: it clears whatever is on top first - including a gate - rather
-     * than stacking above it, so it also doubles as how a gate is legitimately swapped for another
-     * (see `AppNavigator.openGateFor`).
-     */
-    fun replaceOverlay(route: NavKey) {
-        state.overlayStack.clear()
-        state.overlayStack.add(route)
-    }
-
-    /**
      * Clears the overlay and hands the window to the app proper. Refused while the gate is up:
      * this is the one path that would drop a gate without anything having authenticated, and the
      * screens that call it sit under the gate rather than over it.
@@ -85,9 +55,8 @@ class AppNavigator(val state: AppNavigationState) {
     fun clearOverlay() = whenUnlocked { state.overlayStack.clear() }
 
     /**
-     * Adds [route] to the overlay without disturbing whatever is already on it. Gated, unlike
-     * [replaceOverlay]: stacking on top of an existing gate would show [route] unauthenticated
-     * above it.
+     * Adds [route] to the overlay without disturbing whatever is already on it. Gated: stacking on
+     * top of an existing gate would show [route] unauthenticated above it.
      */
     fun pushOntoOverlay(route: NavKey) = whenUnlocked { state.overlayStack.add(route) }
 
@@ -98,13 +67,50 @@ class AppNavigator(val state: AppNavigationState) {
      * session is already up, which covers both a gate already in place and the caller re-firing.
      */
     fun lock() {
-        if (runsWithoutSession) return
+        if (state.isCovered) return
         pushOntoOverlay(AuthRoute())
     }
 
-    /** Lifts the gate. Only gates reach here; first run is taken down with [clearOverlay]. */
+    /**
+     * Lifts the gate, revealing whatever waited under it: a deep link's destination, or, with
+     * nothing on the overlay any more, the app proper. Only gates reach here; first run is taken
+     * down with [finishFirstRun].
+     */
     fun unlock() {
-        if (!isGated) return
+        if (!state.isGated) return
+        state.overlayStack.removeLastOrNull()
+    }
+
+    /**
+     * Opens a link that arrived while the app was already running. Under a live session it opens
+     * directly: the user already unlocked, and the auto-lock setting decides how long that holds.
+     * Otherwise it has to pass the gate: a gate or first run already up gets the destination slid
+     * in under it, anything else gets a fresh gate pushed over the destination. Deliberately not
+     * gated itself - it never puts anything above a gate.
+     *
+     * The newest link replaces an earlier one rather than queueing behind it. Below the gate or
+     * first run, the overlay only ever holds a link's flow, so that flow is what gives way; the
+     * tabs underneath are not touched.
+     */
+    fun openDeepLink(link: DeepLink, isSessionActive: Boolean) {
+        val overlay = state.overlayStack
+        if (state.isCovered) {
+            overlay.subList(0, overlay.lastIndex).clear()
+            overlay.add(0, link.destination)
+            return
+        }
+
+        overlay.clear()
+        overlay.add(link.destination)
+        if (!isSessionActive) overlay.add(AuthRoute(pending = link.pending))
+    }
+
+    /**
+     * Takes first run down the same way: only first run itself goes, so a deep link's destination
+     * that waited under it is what shows next.
+     */
+    fun finishFirstRun() {
+        if (state.overlayStack.lastOrNull() !is OnboardingRoute) return
         state.overlayStack.removeLastOrNull()
     }
 
@@ -144,10 +150,11 @@ class AppNavigator(val state: AppNavigationState) {
     }
 
     /**
-     * Goes back one destination, never down to nothing, and never while the gate is up: the
-     * overlay can be deeper than one entry then, so a depth check alone would pop the gate.
+     * Goes back one destination, never down to nothing, and never off the gate or first run: a
+     * deep link can wait under either, so a depth check alone would pop them to reveal it.
      */
-    fun goBack() = whenUnlocked {
+    fun goBack() {
+        if (state.isCovered) return
         val stack = state.currentStack
         if (stack.size > 1) stack.removeLastOrNull()
     }

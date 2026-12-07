@@ -45,8 +45,6 @@ internal class AuthViewModel(
     private val unlockWithPassword: UnlockWithPasswordUseCase,
     private val createAllAccesses: CreateAccessUseCase,
 ) : ViewModel() {
-    val hasPendingTotpImport: Boolean = authRoute.uri != null
-
     private val passwordTextFieldState = TextFieldState()
 
     private val _uiState = MutableStateFlow<AuthState>(AuthState.Loading)

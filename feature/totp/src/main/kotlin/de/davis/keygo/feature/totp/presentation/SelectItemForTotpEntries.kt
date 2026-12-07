@@ -12,12 +12,14 @@ fun EntryProviderScope<NavKey>.selectItemForTotpEntries(
     metadata: Map<String, Any> = emptyMap(),
     onItemSelected: (totpUri: String, itemId: ItemId) -> Unit,
     onCreateNew: (totpUri: String) -> Unit,
+    onRejected: () -> Unit,
 ) {
     entry<SelectItemForTotpRoute>(metadata = metadata) { route ->
         SelectItemForTotpScreen(
             totpUri = route.totpUri,
             onItemSelected = { itemId -> onItemSelected(route.totpUri, itemId) },
             onCreateNew = { onCreateNew(route.totpUri) },
+            onRejected = onRejected,
         )
     }
 }

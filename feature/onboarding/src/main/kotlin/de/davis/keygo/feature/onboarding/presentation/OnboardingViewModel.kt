@@ -51,8 +51,6 @@ internal class OnboardingViewModel(
     private val createAccess: CreateAccessUseCase,
 ) : ViewModel() {
 
-    private val hasPendingTotpImport = onboardingRoute.uri != null
-
     private val stepsToSkip = MutableStateFlow<Set<OnboardingStep>>(emptySet())
 
     private fun calculateStepsToSkip() {
@@ -150,7 +148,7 @@ internal class OnboardingViewModel(
     @OptIn(ExperimentalCoroutinesApi::class)
     val state = _step.flatMapLatest {
         when (it) {
-            OnboardingStep.Welcome -> flowOf(OnboardingUiState.Welcome(pendingTotpImport = hasPendingTotpImport))
+            OnboardingStep.Welcome -> flowOf(OnboardingUiState.Welcome(pendingLink = onboardingRoute.pending))
 
             OnboardingStep.SetMainPassword -> _mainPasswordState
             OnboardingStep.EnableBiometrics -> _enableBiometricsState

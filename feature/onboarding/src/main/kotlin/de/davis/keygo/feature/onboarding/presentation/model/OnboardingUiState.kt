@@ -3,12 +3,14 @@ package de.davis.keygo.feature.onboarding.presentation.model
 import androidx.compose.foundation.text.input.TextFieldState
 import de.davis.keygo.core.item.domain.model.PasswordScore
 import de.davis.keygo.core.ui.model.UiFieldError
+import de.davis.keygo.core.ui.navigation.PendingLink
 import de.davis.keygo.feature.autofill.domain.model.AutofillActivationStatus
 import de.davis.keygo.feature.backup.domain.model.BackupDestinationUri
 
 internal sealed interface OnboardingUiState {
 
-    data class Welcome(val pendingTotpImport: Boolean = false) : OnboardingUiState
+    /** [pendingLink] names a deep link waiting under first run, so the welcome can mention it. */
+    data class Welcome(val pendingLink: PendingLink? = null) : OnboardingUiState
 
     data class SetMainPassword(
         val passwordTextFieldState: TextFieldState,
