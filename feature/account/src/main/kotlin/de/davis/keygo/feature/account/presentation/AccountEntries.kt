@@ -14,7 +14,13 @@ object AccountRoute : NavKey
 object ChangePasswordRoute : NavKey
 
 @Serializable
-data class ConnectServerRoute(val scanInvite: Boolean = false) : NavKey
+data class ConnectServerRoute(
+    val scanInvite: Boolean = false,
+    val invite: String? = null,
+) : NavKey {
+    override fun toString() =
+        "ConnectServerRoute(scanInvite=$scanInvite, invite=${if (invite == null) "null" else "<redacted>"})"
+}
 
 @Serializable
 object DevicesRoute : NavKey

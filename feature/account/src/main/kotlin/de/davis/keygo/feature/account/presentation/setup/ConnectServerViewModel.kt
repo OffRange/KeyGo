@@ -7,7 +7,9 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import de.davis.keygo.core.security.domain.Session
 import de.davis.keygo.core.sync.domain.model.RegisterError
+import de.davis.keygo.core.sync.domain.model.ServerLink
 import de.davis.keygo.core.sync.domain.model.SyncError
+import de.davis.keygo.core.sync.domain.repository.ServerLinkRepository
 import de.davis.keygo.core.sync.domain.repository.SyncRepository
 import de.davis.keygo.core.sync.domain.usecase.RegisterUseCase
 import de.davis.keygo.core.ui.text.clearSecret
@@ -53,6 +55,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.receiveAsFlow
@@ -68,6 +71,7 @@ import kotlin.time.Duration.Companion.milliseconds
 internal class ConnectServerViewModel(
     @InjectedParam route: ConnectServerRoute,
     private val syncRepository: SyncRepository,
+    private val serverLinkRepository: ServerLinkRepository,
     private val usernameValidator: UsernameValidator,
     private val verifyInvite: VerifyInviteLinksUseCase,
     private val register: RegisterUseCase,
@@ -140,7 +144,11 @@ internal class ConnectServerViewModel(
     private val _rejection = MutableStateFlow<Rejection?>(null)
     private val _inviteRequiredBy = MutableStateFlow<String?>(null)
     private val _inviteScan = MutableStateFlow(
-        if (route.scanInvite) InviteScan.Scanning else InviteScan.Closed,
+        when {
+            route.invite != null -> InviteScan.Applying
+            route.scanInvite -> InviteScan.Scanning
+            else -> InviteScan.Closed
+        },
     )
 
     private fun fields() = Fields(
@@ -245,6 +253,7 @@ internal class ConnectServerViewModel(
         ),
         scanInvite = inviteScan == InviteScan.Scanning || inviteScan == InviteScan.Verifying,
         inviteScanError = (inviteScan as? InviteScan.Failed)?.error,
+        alreadyConnectedTo = (inviteScan as? InviteScan.AlreadyConnected)?.authority,
     )
 
     private fun canContinue(
@@ -331,26 +340,44 @@ internal class ConnectServerViewModel(
             ConnectServerUiEvent.ScanInvite -> _inviteScan.update { InviteScan.Scanning }
             ConnectServerUiEvent.CloseScan -> closeScan()
             is ConnectServerUiEvent.CodesScanned -> onCodesScanned(event.codes)
+            ConnectServerUiEvent.DismissAlreadyConnected -> dismissAlreadyConnected()
         }
     }
+
+    private var inviteVerification: Job? = null
 
     init {
         viewModelScope.launch {
             session.isActive.filter { !it }.collect { clearSecrets() }
         }
+        route.invite?.let { invite -> inviteVerification = viewModelScope.launch { applyInvite(invite) } }
     }
 
-    private var inviteVerification: Job? = null
     private fun onCodesScanned(codes: List<String>) {
         if (_inviteScan.value != InviteScan.Scanning) return
 
         _inviteScan.update { InviteScan.Verifying }
-        inviteVerification = viewModelScope.launch {
-            verifyInvite(codes).onSuccess { invite ->
-                _inviteScan.update { InviteScan.Closed }
-                useInvite(invite)
-            }.onFailure { error -> _inviteScan.update { InviteScan.Failed(error) } }
+        inviteVerification = viewModelScope.launch { applyInvite(codes) }
+    }
+
+    private suspend fun applyInvite(vararg codes: String) = applyInvite(codes.toList())
+
+    private suspend fun applyInvite(codes: List<String>) {
+        val link = serverLinkRepository.observeLink().first()
+        if (link is ServerLink.Connected) {
+            _inviteScan.update { InviteScan.AlreadyConnected(link.authority) }
+            return
         }
+
+        verifyInvite(codes).onSuccess { invite ->
+            _inviteScan.update { InviteScan.Closed }
+            useInvite(invite)
+        }.onFailure { error -> _inviteScan.update { InviteScan.Failed(error) } }
+    }
+
+    private fun dismissAlreadyConnected() {
+        _inviteScan.update { InviteScan.Closed }
+        _event.trySend(ConnectServerEvent.LeaveAlreadyConnected)
     }
 
     private fun closeScan() {
@@ -491,6 +518,10 @@ internal class ConnectServerViewModel(
         data object Scanning : InviteScan
 
         data object Verifying : InviteScan
+
+        /** A link handed in by the route: checked like a scan, but the camera never opens. */
+        data object Applying : InviteScan
+        data class AlreadyConnected(val authority: String) : InviteScan
         data class Failed(val error: InviteError) : InviteScan
     }
 

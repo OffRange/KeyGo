@@ -6,6 +6,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import de.davis.keygo.core.qr_scanner.presentation.QRScanner
 import de.davis.keygo.core.util.presentation.ObserveAsEvents
 import de.davis.keygo.feature.account.presentation.ConnectServerRoute
+import de.davis.keygo.feature.account.presentation.setup.components.AlreadyConnectedDialog
 import de.davis.keygo.feature.account.presentation.setup.components.InviteScanErrorDialog
 import de.davis.keygo.feature.account.presentation.setup.model.ConnectServerEvent
 import de.davis.keygo.feature.account.presentation.setup.model.ConnectServerUiEvent
@@ -24,7 +25,8 @@ internal fun ConnectServerScreen(
     ObserveAsEvents(flow = viewModel.event) {
         when (it) {
             ConnectServerEvent.AccountCreated,
-            ConnectServerEvent.SignedIn -> navigateUp()
+            ConnectServerEvent.SignedIn,
+            ConnectServerEvent.LeaveAlreadyConnected -> navigateUp()
         }
     }
 
@@ -46,6 +48,13 @@ internal fun ConnectServerScreen(
         InviteScanErrorDialog(
             error = it,
             onDismiss = { viewModel.onEvent(ConnectServerUiEvent.CloseScan) },
+        )
+    }
+
+    state.alreadyConnectedTo?.let {
+        AlreadyConnectedDialog(
+            server = it,
+            onDismiss = { viewModel.onEvent(ConnectServerUiEvent.DismissAlreadyConnected) },
         )
     }
 }

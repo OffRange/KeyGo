@@ -8,9 +8,11 @@ import de.davis.keygo.core.identity.domain.model.Account
 import de.davis.keygo.core.identity.domain.model.PasswordWrappedArk
 import de.davis.keygo.core.identity.domain.usecase.VerifyPasswordUseCase
 import de.davis.keygo.core.security.FakeSession
+import de.davis.keygo.core.sync.FakeServerLinkRepository
 import de.davis.keygo.core.sync.domain.model.Device
 import de.davis.keygo.core.sync.domain.model.NetworkFailure
 import de.davis.keygo.core.sync.domain.model.ServerInfo
+import de.davis.keygo.core.sync.domain.model.ServerLink
 import de.davis.keygo.core.sync.domain.model.SyncAccount
 import de.davis.keygo.core.sync.domain.model.SyncError
 import de.davis.keygo.core.sync.domain.repository.SyncRepository
@@ -133,6 +135,7 @@ class ConnectServerViewModelTest {
             ),
         )
     }
+    private val serverLinks = FakeServerLinkRepository()
     private val session = FakeSession()
     private val accountRepository = FakeAccountRepository()
 
@@ -147,6 +150,7 @@ class ConnectServerViewModelTest {
     ) = ConnectServerViewModel(
         route = route,
         syncRepository = repository,
+        serverLinkRepository = serverLinks,
         usernameValidator = usernameValidator,
         verifyInvite = VerifyInviteLinksUseCase(inviteLinkParser, repository),
         register = RegisterUseCase(
@@ -1090,6 +1094,77 @@ class ConnectServerViewModelTest {
         vm.onEvent(ConnectServerUiEvent.Continue)
         runCurrent()
         assertEquals(ConnectServerStep.ChooseUsername, vm.state.value.step)
+    }
+
+    @Test
+    fun an_invite_on_the_route_asks_to_trust_its_server_without_the_camera() = runTest(dispatcher) {
+        val vm = viewModel(ConnectServerRoute(invite = INVITE_LINK))
+        runCurrent()
+
+        val state = vm.state.value
+        assertFalse(state.scanInvite)
+        assertEquals(ConnectServerStep.TrustServer, state.step)
+        assertEquals("7KQ2M9XD4HPA", state.chooseUsernameState.inviteTextFieldState.text.toString())
+        assertEquals(null, state.alreadyConnectedTo)
+    }
+
+    @Test
+    fun an_invite_while_connected_is_refused_without_contacting_any_server() = runTest(dispatcher) {
+        serverLinks.link.value = ServerLink.Connected(UUID.randomUUID(), "https://home.example.net", "me")
+        val vm = viewModel(ConnectServerRoute(invite = INVITE_LINK))
+        runCurrent()
+
+        assertEquals("home.example.net", vm.state.value.alreadyConnectedTo)
+        assertEquals(ConnectServerStep.EnterDomain, vm.state.value.step)
+        assertTrue(repository.checked.isEmpty())
+    }
+
+    @Test
+    fun dismissing_already_connected_leaves_the_flow() = runTest(dispatcher) {
+        serverLinks.link.value = ServerLink.Connected(UUID.randomUUID(), "https://home.example.net", "me")
+        val vm = viewModel(ConnectServerRoute(invite = INVITE_LINK))
+        runCurrent()
+
+        vm.onEvent(ConnectServerUiEvent.DismissAlreadyConnected)
+
+        assertEquals(ConnectServerEvent.LeaveAlreadyConnected, vm.event.first())
+    }
+
+    @Test
+    fun an_invite_on_the_route_to_an_unreachable_server_reports_it() = runTest(dispatcher) {
+        repository.result = Result.Failure(SyncError.Network(NetworkFailure.Timeout))
+        val vm = viewModel(ConnectServerRoute(invite = INVITE_LINK))
+        runCurrent()
+
+        assertIs<InviteError.Unreachable>(vm.state.value.inviteScanError)
+        assertFalse(vm.state.value.scanInvite)
+    }
+
+    @Test
+    fun a_scan_while_connected_is_refused_too() = runTest(dispatcher) {
+        serverLinks.link.value = ServerLink.Connected(UUID.randomUUID(), "https://home.example.net", "me")
+        val vm = viewModel(ConnectServerRoute(scanInvite = true))
+
+        vm.onEvent(ConnectServerUiEvent.CodesScanned(listOf(INVITE_LINK)))
+        runCurrent()
+
+        assertEquals("home.example.net", vm.state.value.alreadyConnectedTo)
+        assertFalse(vm.state.value.scanInvite)
+        assertTrue(repository.checked.isEmpty())
+    }
+
+    @Test
+    fun the_camera_stays_closed_while_a_route_invite_is_checked() = runTest(dispatcher) {
+        val gate = CompletableDeferred<Unit>().also { repository.checkGate = it }
+        val vm = viewModel(ConnectServerRoute(invite = INVITE_LINK))
+        runCurrent()
+
+        assertFalse(vm.state.value.scanInvite)
+        assertEquals(listOf("https://vault.example.org"), repository.checked)
+
+        gate.complete(Unit)
+        runCurrent()
+        assertEquals(ConnectServerStep.TrustServer, vm.state.value.step)
     }
 
     @Test

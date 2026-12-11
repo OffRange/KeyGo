@@ -18,6 +18,7 @@ internal data class ConnectServerUiState(
     val canContinue: Boolean = false,
     val scanInvite: Boolean = false,
     val inviteScanError: InviteError? = null,
+    val alreadyConnectedTo: String? = null,
 )
 
 @Stable

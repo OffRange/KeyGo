@@ -10,5 +10,7 @@ internal sealed interface ConnectServerUiEvent {
     data object CloseScan : ConnectServerUiEvent
     data class CodesScanned(val codes: List<String>) : ConnectServerUiEvent
 
+    data object DismissAlreadyConnected : ConnectServerUiEvent
+
     data object UseAnotherServer : ConnectServerUiEvent
 }
