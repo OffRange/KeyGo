@@ -45,7 +45,7 @@ fun rememberAppNavigationState(
         startRoute, topLevelRoutes,
         serializer = MutableStateSerializer(NavKeySerializer<NavKey>().nullable),
     ) {
-        mutableStateOf<NavKey?>(null)
+        mutableStateOf(launch.waitingLinkTab)
     }
 
     val overlayStack = rememberNavBackStack(*launch.overlay.toTypedArray())

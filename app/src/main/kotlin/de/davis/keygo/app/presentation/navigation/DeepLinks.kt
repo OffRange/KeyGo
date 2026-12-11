@@ -40,6 +40,10 @@ data class NavigationLaunch(val overlay: List<NavKey>, val tab: TabLaunch? = nul
 
 data class TabLaunch(val root: NavKey, val stack: List<NavKey>)
 
+/** The tab a link waits in at launch: its tab, when the overlay hides it. */
+val NavigationLaunch.waitingLinkTab: NavKey?
+    get() = if (overlay.isEmpty()) null else tab?.root
+
 /** The stack the tab [route] starts with: the link's, if it was placed there, otherwise the root alone. */
 fun NavigationLaunch.tabStack(route: NavKey): List<NavKey> =
     if (tab?.root == route) tab.stack

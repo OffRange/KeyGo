@@ -42,7 +42,7 @@ class AppNavigatorTest {
             backStacks = TOP_LEVEL_ROUTES.associateWith { route ->
                 NavBackStack(*launch.tabStack(route).toTypedArray())
             },
-            waitingLinkTab = mutableStateOf(null),
+            waitingLinkTab = mutableStateOf(launch.waitingLinkTab),
         )
         return AppNavigator(state)
     }
@@ -456,6 +456,129 @@ class AppNavigatorTest {
         assertEquals(listOf(OnboardingRoute()), navigator.state.overlayStack.toList())
         assertEquals(listOf(OnboardingRoute()), navigator.displayed)
         assertEquals(SettingsRoute, navigator.state.topLevelRoute)
+    }
+
+    // ---- a newer link wipes a link waiting in a tab ----
+
+    @Test
+    fun `an import arriving under the gate wipes a waiting invite`() {
+        val navigator = launched(launchNavigation(INVITE_LINK, hasAccess = true, isSessionActive = false))
+
+        navigator.openDeepLink(TOTP_LINK, isSessionActive = false)
+
+        assertEquals(listOf(SettingsRoute), navigator.state.backStacks.getValue(SettingsRoute).toList())
+        assertEquals(
+            listOf(SelectItemForTotpRoute(DEEP_LINK_URI), AuthRoute(pending = PendingLink.ServerInvite)),
+            navigator.shown,
+        )
+
+        navigator.unlock()
+        navigator.clearOverlay()
+
+        assertEquals(listOf(SettingsRoute), navigator.shown)
+    }
+
+    @Test
+    fun `an import arriving during first run wipes a waiting invite`() {
+        val navigator = launched(launchNavigation(INVITE_LINK, hasAccess = false, isSessionActive = false))
+
+        navigator.openDeepLink(TOTP_LINK, isSessionActive = false)
+
+        assertEquals(listOf(SettingsRoute), navigator.state.backStacks.getValue(SettingsRoute).toList())
+    }
+
+    @Test
+    fun `an invite arriving under the gate replaces a waiting import`() {
+        val navigator = launched(launchNavigation(TOTP_LINK, hasAccess = true, isSessionActive = false))
+
+        navigator.openDeepLink(INVITE_LINK, isSessionActive = false)
+
+        assertEquals(listOf(AuthRoute(pending = PendingLink.TotpImport)), navigator.state.overlayStack.toList())
+        assertEquals(
+            listOf(SettingsRoute) + INVITE_LINK.backStack,
+            navigator.state.backStacks.getValue(SettingsRoute).toList(),
+        )
+    }
+
+    @Test
+    fun `an import wipes an invite that arrived under the gate while running`() {
+        val navigator = navigator()
+        navigator.openDeepLink(INVITE_LINK, isSessionActive = false)
+
+        navigator.openDeepLink(TOTP_LINK, isSessionActive = false)
+
+        assertEquals(listOf(SettingsRoute), navigator.state.backStacks.getValue(SettingsRoute).toList())
+    }
+
+    @Test
+    fun `an import wipes an invite that arrived with a fresh gate`() {
+        val navigator = unlocked()
+        navigator.openDeepLink(INVITE_LINK, isSessionActive = false)
+
+        navigator.openDeepLink(TOTP_LINK, isSessionActive = false)
+
+        assertEquals(listOf(SettingsRoute), navigator.state.backStacks.getValue(SettingsRoute).toList())
+    }
+
+    @Test
+    fun `a link after unlock leaves an earlier invite flow alone`() {
+        val navigator = launched(launchNavigation(INVITE_LINK, hasAccess = true, isSessionActive = false))
+        navigator.unlock()
+
+        navigator.openDeepLink(TOTP_LINK, isSessionActive = true)
+
+        assertEquals(
+            listOf(SettingsRoute) + INVITE_LINK.backStack,
+            navigator.state.backStacks.getValue(SettingsRoute).toList(),
+        )
+    }
+
+    @Test
+    fun `a link under a later gate leaves an invite the user already saw`() {
+        val navigator = launched(launchNavigation(INVITE_LINK, hasAccess = true, isSessionActive = false))
+        navigator.unlock()
+        navigator.lock()
+
+        navigator.openDeepLink(TOTP_LINK, isSessionActive = false)
+
+        assertEquals(
+            listOf(SettingsRoute) + INVITE_LINK.backStack,
+            navigator.state.backStacks.getValue(SettingsRoute).toList(),
+        )
+    }
+
+    @Test
+    fun `finishing first run ends the wait`() {
+        val navigator = launched(launchNavigation(INVITE_LINK, hasAccess = false, isSessionActive = false))
+        navigator.finishFirstRun()
+
+        navigator.openDeepLink(TOTP_LINK, isSessionActive = true)
+
+        assertEquals(
+            listOf(SettingsRoute) + INVITE_LINK.backStack,
+            navigator.state.backStacks.getValue(SettingsRoute).toList(),
+        )
+    }
+
+    @Test
+    fun `a link under a gate after first run leaves an invite the user already saw`() {
+        val navigator = launched(launchNavigation(INVITE_LINK, hasAccess = false, isSessionActive = false))
+        navigator.finishFirstRun()
+        navigator.lock()
+
+        navigator.openDeepLink(TOTP_LINK, isSessionActive = false)
+
+        assertEquals(
+            listOf(SettingsRoute) + INVITE_LINK.backStack,
+            navigator.state.backStacks.getValue(SettingsRoute).toList(),
+        )
+    }
+
+    @Test
+    fun `an invite under a live session waits for nothing`() {
+        val navigator = launched(launchNavigation(INVITE_LINK, hasAccess = true, isSessionActive = true))
+
+        assertEquals(null, navigator.state.waitingLinkTab)
     }
 
     // ---- top level routes ----

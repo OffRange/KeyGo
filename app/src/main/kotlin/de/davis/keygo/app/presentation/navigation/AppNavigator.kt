@@ -79,6 +79,7 @@ class AppNavigator(val state: AppNavigationState) {
     fun unlock() {
         if (!state.isGated) return
         state.overlayStack.removeLastOrNull()
+        state.waitingLinkTab = null
     }
 
     /**
@@ -92,9 +93,12 @@ class AppNavigator(val state: AppNavigationState) {
      * same way, since nothing under the overlay shows while it holds anything.
      *
      * The newest link replaces an earlier one rather than queueing behind it. Below the gate or
-     * first run, the overlay only ever holds a link's flow, so that flow is what gives way.
+     * first run, the overlay only ever holds a link's flow, so that flow is what gives way, and a
+     * tab still holding a link the user has not seen is reset to its root. Under a live session
+     * nothing is waiting: an earlier tab flow has been seen, so it is left as it is.
      */
     fun openDeepLink(link: DeepLink, isSessionActive: Boolean) {
+        if (state.isCovered) dropWaitingLink()
         when (val placement = link.pending.placement()) {
             LinkPlacement.Overlay -> openOnOverlay(link, isSessionActive)
             is LinkPlacement.Tab -> openInTab(placement.root, link, isSessionActive)
@@ -126,6 +130,13 @@ class AppNavigator(val state: AppNavigationState) {
         tab.subList(1, tab.size).clear()
         tab.addAll(link.backStack)
         state.topLevelRoute = root
+        if (state.isCovered) state.waitingLinkTab = root
+    }
+
+    private fun dropWaitingLink() {
+        val tab = state.waitingLinkTab ?: return
+        state.backStacks.getValue(tab).popToBase()
+        state.waitingLinkTab = null
     }
 
     /**
@@ -135,6 +146,7 @@ class AppNavigator(val state: AppNavigationState) {
     fun finishFirstRun() {
         if (state.overlayStack.lastOrNull() !is OnboardingRoute) return
         state.overlayStack.removeLastOrNull()
+        state.waitingLinkTab = null
     }
 
     /**
