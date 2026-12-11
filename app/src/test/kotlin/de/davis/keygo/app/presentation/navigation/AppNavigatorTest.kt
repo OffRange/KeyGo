@@ -1,6 +1,5 @@
 package de.davis.keygo.app.presentation.navigation
 
-import androidx.compose.runtime.mutableStateOf
 import androidx.navigation3.runtime.NavBackStack
 import androidx.navigation3.runtime.NavKey
 import de.davis.keygo.core.item.domain.alias.newItemId
@@ -24,10 +23,8 @@ class AppNavigatorTest {
 
     private fun state(vararg overlay: NavKey) = AppNavigationState(
         overlayStack = NavBackStack(*overlay),
-        topLevelRoute = mutableStateOf(RouteDestination.Home),
+        topLevelRoute = RouteDestination.Home,
         backStacks = TOP_LEVEL_ROUTES.associateWith { NavBackStack<NavKey>(it) },
-        pendingLinkStack = NavBackStack<NavKey>(),
-        pendingLinkKind = mutableStateOf(null),
     )
 
     /** A navigator whose overlay starts as [overlay], bottom first; a cold start gate by default. */
@@ -132,7 +129,7 @@ class AppNavigatorTest {
 
         state.pendingLink = null
         assertEquals(null, state.pendingLink)
-        assertTrue(state.pendingLinkStack.isEmpty())
+        assertEquals(null, state.pendingLinkKind)
     }
 
     @Test

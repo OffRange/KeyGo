@@ -60,13 +60,13 @@ fun keyGoEntryProvider(navigator: AppNavigator): (NavKey) -> NavEntry<NavKey> {
 
         authEntries(
             metadata = WindowOwning,
-            pendingLink = { navigator.state.pendingLink?.pending },
+            pendingLink = { navigator.state.pendingLinkKind },
             onSuccess = { navigator.unlock() },
         )
 
         onboardingEntries(
             metadata = WindowOwning,
-            pendingLink = { navigator.state.pendingLink?.pending },
+            pendingLink = { navigator.state.pendingLinkKind },
             onSuccess = { navigator.finishFirstRun() },
         )
 

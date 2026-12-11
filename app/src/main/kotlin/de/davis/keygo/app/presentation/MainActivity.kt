@@ -28,7 +28,7 @@ import de.davis.keygo.app.presentation.navigation.AppNavigator
 import de.davis.keygo.app.presentation.navigation.DeepLink
 import de.davis.keygo.app.presentation.navigation.RejectedLinkDialog
 import de.davis.keygo.app.presentation.navigation.keyGoEntryProvider
-import de.davis.keygo.app.presentation.navigation.rememberAppNavigationState
+import de.davis.keygo.app.presentation.navigation.rememberAppNavigator
 import de.davis.keygo.app.presentation.navigation.resolveAppShell
 import de.davis.keygo.app.presentation.navigation.toDeepLinkRequest
 import de.davis.keygo.app.presentation.navigation.toLaunchLinkRequest
@@ -122,12 +122,13 @@ private fun App(
     incomingDeepLink: DeepLink?,
     onDeepLinkHandled: () -> Unit,
 ) {
-    val navigationState = rememberAppNavigationState(
+    val navigator = rememberAppNavigator(
         startRoute = RouteDestination.Home,
         topLevelRoutes = TopLevelRoutes,
-        onCreated = { AppNavigator(it).launch(launchLink, hasAccess, isSessionActive) },
+        launchLink = launchLink,
+        hasAccess = hasAccess,
+        isSessionActive = isSessionActive,
     )
-    val navigator = remember(navigationState) { AppNavigator(navigationState) }
 
     LockAppWhenSessionEnds(isSessionActive, navigator)
     AbandonStepUpWhenSessionEnds(isSessionActive)
@@ -152,7 +153,7 @@ private fun App(
 
     DropAutoSelectedDetailWhenListLeaves(listPaneVisible, navigator)
 
-    val entries = navigationState.toDecoratedEntries(keyGoEntryProvider(navigator))
+    val entries = navigator.state.toDecoratedEntries(keyGoEntryProvider(navigator))
     val shell = entries.resolveAppShell(listPaneVisible)
 
     val listDetailStrategy = rememberListDetailSceneStrategy<NavKey>(directive = directive)
@@ -167,7 +168,7 @@ private fun App(
 
     CompositionLocalProvider(LocalIsInSinglePaneMode provides !listPaneVisible) {
         KeyGoNavigationWrapper(
-            selectedRoute = navigationState.topLevelRoute,
+            selectedRoute = navigator.state.topLevelRoute,
             navigateToTopLevelDestination = { navigator.navigate(it) },
             onButtonClicked = { navigator.navigate(RouteDestination.SelectItemType) },
             onItemSelected = { type -> navigator.showDetail(RouteDestination.CreateItem(type)) },

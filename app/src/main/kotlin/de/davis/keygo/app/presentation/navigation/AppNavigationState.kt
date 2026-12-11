@@ -1,7 +1,6 @@
 package de.davis.keygo.app.presentation.navigation
 
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -11,58 +10,40 @@ import androidx.navigation3.runtime.NavBackStack
 import androidx.navigation3.runtime.NavEntry
 import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.runtime.rememberDecoratedNavEntries
-import androidx.navigation3.runtime.rememberNavBackStack
 import androidx.navigation3.runtime.serialization.NavKeySerializer
-import androidx.savedstate.compose.serialization.serializers.MutableStateSerializer
 import de.davis.keygo.core.presentation.model.RouteDestination
-import de.davis.keygo.feature.auth.presentation.AuthRoute
-import de.davis.keygo.feature.onboarding.presentation.OnboardingRoute
 import de.davis.keygo.core.ui.navigation.PendingLink
 import de.davis.keygo.core.ui.navigation.rememberNavEntryDecorators
-import kotlinx.serialization.builtins.nullable
+import de.davis.keygo.feature.auth.presentation.AuthRoute
+import de.davis.keygo.feature.onboarding.presentation.OnboardingRoute
+import kotlinx.serialization.KSerializer
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.encoding.Decoder
+import kotlinx.serialization.encoding.Encoder
 
 /**
- * Creates the app's navigation state. It survives configuration changes and process death.
+ * Creates the app's navigator. Its state survives configuration changes and process death, and only
+ * a freshly created one is launched, so [launchLink] is never opened a second time.
  *
  * @param startRoute the top level route the app opens on. Must be one of [topLevelRoutes].
  * @param topLevelRoutes the navigation bar's destinations, one back stack each.
- * @param onCreated runs once on a freshly created state, never on a restored one, so whatever it
- *   opens is not opened again after a configuration change or process death.
  */
 @Composable
-fun rememberAppNavigationState(
+fun rememberAppNavigator(
     startRoute: NavKey,
     topLevelRoutes: Set<NavKey>,
-    onCreated: (AppNavigationState) -> Unit,
-): AppNavigationState {
-    var isNew = false
-    val topLevelRoute = rememberSerializable(
-        startRoute, topLevelRoutes,
-        serializer = MutableStateSerializer(NavKeySerializer()),
-    ) {
-        isNew = true
-        mutableStateOf(startRoute)
-    }
-    val pendingLinkKind = rememberSerializable(
-        startRoute, topLevelRoutes,
-        serializer = MutableStateSerializer(PendingLink.serializer().nullable),
-    ) {
-        mutableStateOf<PendingLink?>(null)
-    }
-
-    val overlayStack = rememberNavBackStack()
-    val pendingLinkStack = rememberNavBackStack()
-    val backStacks = topLevelRoutes.associateWith { key -> rememberNavBackStack(key) }
-
-    return remember(startRoute, topLevelRoutes) {
+    launchLink: DeepLink?,
+    hasAccess: Boolean,
+    isSessionActive: Boolean,
+): AppNavigator {
+    val state = rememberSerializable(serializer = AppNavigationState.Serializer) {
         AppNavigationState(
-            overlayStack = overlayStack,
-            topLevelRoute = topLevelRoute,
-            backStacks = backStacks,
-            pendingLinkStack = pendingLinkStack,
-            pendingLinkKind = pendingLinkKind,
-        ).also { if (isNew) onCreated(it) }
+            overlayStack = NavBackStack(),
+            topLevelRoute = startRoute,
+            backStacks = topLevelRoutes.associateWith { NavBackStack<NavKey>(it) },
+        ).also { AppNavigator(it).launch(launchLink, hasAccess, isSessionActive) }
     }
+    return remember(state) { AppNavigator(state) }
 }
 
 /**
@@ -77,16 +58,18 @@ fun rememberAppNavigationState(
  */
 class AppNavigationState(
     val overlayStack: NavBackStack<NavKey>,
-    topLevelRoute: MutableState<NavKey>,
+    topLevelRoute: NavKey,
     val backStacks: Map<NavKey, NavBackStack<NavKey>>,
-    val pendingLinkStack: NavBackStack<NavKey>,
-    pendingLinkKind: MutableState<PendingLink?>,
+    private val pendingLinkStack: NavBackStack<NavKey> = NavBackStack(),
+    pendingLinkKind: PendingLink? = null,
 ) {
 
     /** The selected navigation bar destination. */
-    var topLevelRoute: NavKey by topLevelRoute
+    var topLevelRoute: NavKey by mutableStateOf(topLevelRoute)
 
-    private var pendingLinkKind: PendingLink? by pendingLinkKind
+    /** What the pending link is for, the one part of it the gate and first run show. */
+    var pendingLinkKind: PendingLink? by mutableStateOf(pendingLinkKind)
+        private set
 
     var pendingLink: DeepLink?
         get() = pendingLinkKind?.let { DeepLink(pendingLinkStack.toList(), it) }
@@ -159,6 +142,34 @@ class AppNavigationState(
         isOverlaid -> overlay
         else -> tabs.getValue(topLevelRoute)
     }
+
+    object Serializer : KSerializer<AppNavigationState> {
+        private val saved = SavedNavigation.serializer()
+        override val descriptor = saved.descriptor
+
+        override fun serialize(encoder: Encoder, value: AppNavigationState) =
+            encoder.encodeSerializableValue(
+                saved,
+                SavedNavigation(
+                    overlay = value.overlayStack.toList(),
+                    topLevelRoute = value.topLevelRoute,
+                    tabs = value.backStacks.map { (root, stack) -> SavedTab(root, stack.toList()) },
+                    pendingLinkStack = value.pendingLinkStack.toList(),
+                    pendingLinkKind = value.pendingLinkKind,
+                ),
+            )
+
+        override fun deserialize(decoder: Decoder): AppNavigationState =
+            decoder.decodeSerializableValue(saved).run {
+                AppNavigationState(
+                    overlayStack = NavBackStack(*overlay.toTypedArray()),
+                    topLevelRoute = topLevelRoute,
+                    backStacks = tabs.associate { it.root to NavBackStack(*it.stack.toTypedArray()) },
+                    pendingLinkStack = NavBackStack(*pendingLinkStack.toTypedArray()),
+                    pendingLinkKind = pendingLinkKind,
+                )
+            }
+    }
 }
 
 @Composable
@@ -169,4 +180,20 @@ private fun rememberDecoratedEntries(
     backStack = backStack,
     entryDecorators = rememberNavEntryDecorators(),
     entryProvider = entryProvider,
+)
+
+private typealias SavedKey = @Serializable(with = SavedKeySerializer::class) NavKey
+
+private object SavedKeySerializer : KSerializer<NavKey> by NavKeySerializer()
+
+@Serializable
+private class SavedTab(val root: SavedKey, val stack: List<SavedKey>)
+
+@Serializable
+private class SavedNavigation(
+    val overlay: List<SavedKey>,
+    val topLevelRoute: SavedKey,
+    val tabs: List<SavedTab>,
+    val pendingLinkStack: List<SavedKey>,
+    val pendingLinkKind: PendingLink?,
 )
