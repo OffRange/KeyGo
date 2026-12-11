@@ -129,10 +129,7 @@ class ConnectServerViewModelTest {
     private val usernameValidator = FakeUsernameValidator()
     private val inviteLinkParser = FakeInviteLinkParser().apply {
         links = mapOf(
-            INVITE_LINK to InviteLink(
-                serverUrl = "https://vault.example.org",
-                code = "7KQ2M9XD4HPA"
-            ),
+            INVITE_LINK to INVITE,
         )
     }
     private val serverLinks = FakeServerLinkRepository()
@@ -1222,7 +1219,7 @@ class ConnectServerViewModelTest {
 
         val state = vm.state.value
         assertFalse(state.scanInvite)
-        assertEquals(InviteError.Unreachable(failure), state.inviteScanError)
+        assertEquals(InviteError.Unreachable(failure, INVITE), state.inviteScanError)
         assertEquals(ConnectServerStep.EnterDomain, state.step)
         assertEquals("", state.enterDomainState.addressTextFieldState.text.toString())
         assertEquals("", state.chooseUsernameState.inviteTextFieldState.text.toString())
@@ -1230,6 +1227,25 @@ class ConnectServerViewModelTest {
         vm.onEvent(ConnectServerUiEvent.CloseScan)
         runCurrent()
         assertEquals(null, vm.state.value.inviteScanError)
+        // A scanned code can be scanned again, so nothing of it is kept.
+        assertEquals("", vm.state.value.enterDomainState.addressTextFieldState.text.toString())
+    }
+
+    @Test
+    fun a_link_to_an_unreachable_server_keeps_its_invite_after_the_report() = runTest(dispatcher) {
+        repository.result = Result.Failure(SyncError.Network(NetworkFailure.Timeout))
+        val vm = viewModel(ConnectServerRoute(invite = INVITE_LINK))
+        runCurrent()
+
+        vm.onEvent(ConnectServerUiEvent.CloseScan)
+        runCurrent()
+
+        val state = vm.state.value
+        assertEquals(null, state.inviteScanError)
+        assertEquals(ConnectServerStep.EnterDomain, state.step)
+        assertEquals("vault.example.org", state.enterDomainState.addressTextFieldState.text.toString())
+        assertEquals(INVITE.code, state.chooseUsernameState.inviteTextFieldState.text.toString())
+        assertEquals(ConnectServerStep.TrustServer, state.steps[1])
     }
 
     @Test
@@ -1291,3 +1307,4 @@ class ConnectServerViewModelTest {
 }
 
 private const val INVITE_LINK = "keygo://invite?s=https%3A%2F%2Fvault.example.org&c=7KQ2-M9XD-4HPA"
+private val INVITE = InviteLink(serverUrl = "https://vault.example.org", code = "7KQ2M9XD4HPA")

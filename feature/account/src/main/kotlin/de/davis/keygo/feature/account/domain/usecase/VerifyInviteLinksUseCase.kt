@@ -31,7 +31,7 @@ internal class VerifyInviteLinksUseCase(
 
         return syncRepository.checkServer(address.origin).fold(
             onSuccess = { Result.Success(invite) },
-            onFailure = { Result.Failure(InviteError.Unreachable(it)) },
+            onFailure = { Result.Failure(InviteError.Unreachable(it, invite)) },
         )
     }
 }

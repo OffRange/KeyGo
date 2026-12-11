@@ -350,19 +350,23 @@ internal class ConnectServerViewModel(
         viewModelScope.launch {
             session.isActive.filter { !it }.collect { clearSecrets() }
         }
-        route.invite?.let { invite -> inviteVerification = viewModelScope.launch { applyInvite(invite) } }
+        route.invite?.let { invite ->
+            inviteVerification = viewModelScope.launch { applyInvite(listOf(invite), fromLink = true) }
+        }
     }
 
     private fun onCodesScanned(codes: List<String>) {
         if (_inviteScan.value != InviteScan.Scanning) return
 
         _inviteScan.update { InviteScan.Verifying }
-        inviteVerification = viewModelScope.launch { applyInvite(codes) }
+        inviteVerification = viewModelScope.launch { applyInvite(codes, fromLink = false) }
     }
 
-    private suspend fun applyInvite(vararg codes: String) = applyInvite(codes.toList())
-
-    private suspend fun applyInvite(codes: List<String>) {
+    /**
+     * A link that was read but whose server did not answer is kept: unlike a scanned code, the user
+     * has nothing to scan again, so the address and code stay filled in for the inline retry.
+     */
+    private suspend fun applyInvite(codes: List<String>, fromLink: Boolean) {
         val link = serverLinkRepository.observeLink().first()
         if (link is ServerLink.Connected) {
             _inviteScan.update { InviteScan.AlreadyConnected(link.authority) }
@@ -372,7 +376,10 @@ internal class ConnectServerViewModel(
         verifyInvite(codes).onSuccess { invite ->
             _inviteScan.update { InviteScan.Closed }
             useInvite(invite)
-        }.onFailure { error -> _inviteScan.update { InviteScan.Failed(error) } }
+        }.onFailure { error ->
+            val kept = (error as? InviteError.Unreachable)?.invite?.takeIf { fromLink }
+            _inviteScan.update { InviteScan.Failed(error, kept) }
+        }
     }
 
     private fun dismissAlreadyConnected() {
@@ -383,15 +390,17 @@ internal class ConnectServerViewModel(
     private fun closeScan() {
         inviteVerification?.cancel()
         inviteVerification = null
+        val kept = (_inviteScan.value as? InviteScan.Failed)?.kept
         _inviteScan.update { InviteScan.Closed }
+        kept?.let { useInvite(it, step = ConnectServerStep.EnterDomain) }
     }
 
-    private fun useInvite(invite: InviteLink) {
+    private fun useInvite(invite: InviteLink, step: ConnectServerStep = ConnectServerStep.TrustServer) {
         val scheme = invite.serverUrl.substringBefore("://")
         _detectedScheme.update { "$scheme://" }
         addressTextFieldState.setTextAndPlaceCursorAtEnd(invite.serverUrl.substringAfter("://"))
         inviteTextFieldState.setTextAndPlaceCursorAtEnd(invite.code)
-        _route.update { Route(step = ConnectServerStep.TrustServer, fromInvite = true) }
+        _route.update { Route(step = step, fromInvite = true) }
     }
 
     private fun continueStep() = when (_route.value.step) {
@@ -522,7 +531,7 @@ internal class ConnectServerViewModel(
         /** A link handed in by the route: checked like a scan, but the camera never opens. */
         data object Applying : InviteScan
         data class AlreadyConnected(val authority: String) : InviteScan
-        data class Failed(val error: InviteError) : InviteScan
+        data class Failed(val error: InviteError, val kept: InviteLink? = null) : InviteScan
     }
 
     private sealed interface Rejection {

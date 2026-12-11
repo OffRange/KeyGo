@@ -13,6 +13,7 @@ import de.davis.keygo.core.sync.presentation.messageRes
 import de.davis.keygo.feature.account.R
 import de.davis.keygo.feature.account.domain.model.InviteError
 import de.davis.keygo.rust.invite.InviteLinkError
+import de.davisalessandro.keygo.rust.InviteLink
 
 @Composable
 internal fun InviteScanErrorDialog(
@@ -68,7 +69,10 @@ private fun InviteScanErrorDialogPreview() {
 @Composable
 private fun InviteScanErrorDialogUnreachablePreview() {
     InviteScanErrorDialog(
-        error = InviteError.Unreachable(SyncError.Network(NetworkFailure.Timeout)),
+        error = InviteError.Unreachable(
+            error = SyncError.Network(NetworkFailure.Timeout),
+            invite = InviteLink(serverUrl = "https://vault.example.org", code = "7KQ2M9XD4HPA"),
+        ),
         onDismiss = {},
     )
 }

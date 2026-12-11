@@ -85,7 +85,7 @@ class VerifyInviteLinksUseCaseTest {
         repository.checkServerResult = Result.Failure(failure)
 
         assertEquals(
-            Result.Failure(InviteError.Unreachable(failure)),
+            Result.Failure(InviteError.Unreachable(failure, invite)),
             verifyInvite(listOf(INVITE_LINK)),
         )
     }
