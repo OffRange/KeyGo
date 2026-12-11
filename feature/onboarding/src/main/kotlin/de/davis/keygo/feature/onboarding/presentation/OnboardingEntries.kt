@@ -7,13 +7,14 @@ import kotlinx.serialization.Serializable
 
 fun EntryProviderScope<NavKey>.onboardingEntries(
     metadata: Map<String, Any> = emptyMap(),
+    pendingLink: () -> PendingLink?,
     onSuccess: () -> Unit,
 ) {
     entry<OnboardingRoute>(
         metadata = metadata,
         clazzContentKey = { ONBOARDING_CONTENT_KEY },
     ) { route ->
-        OnboardingScreen(route = route, onSuccess = onSuccess)
+        OnboardingScreen(route = route, pendingLink = pendingLink(), onSuccess = onSuccess)
     }
 }
 

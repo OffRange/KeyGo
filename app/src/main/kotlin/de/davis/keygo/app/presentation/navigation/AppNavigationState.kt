@@ -17,73 +17,84 @@ import androidx.savedstate.compose.serialization.serializers.MutableStateSeriali
 import de.davis.keygo.core.presentation.model.RouteDestination
 import de.davis.keygo.feature.auth.presentation.AuthRoute
 import de.davis.keygo.feature.onboarding.presentation.OnboardingRoute
+import de.davis.keygo.core.ui.navigation.PendingLink
 import de.davis.keygo.core.ui.navigation.rememberNavEntryDecorators
 import kotlinx.serialization.builtins.nullable
 
 /**
  * Creates the app's navigation state. It survives configuration changes and process death.
  *
- * @param launch what the overlay starts as, and the tab a link placed in one waits in. Only used the
- *   first time the state is created; after that the saved stacks win.
- * @param startRoute the top level route the app opens on, unless [launch] selects another. Must be
- *   one of [topLevelRoutes].
+ * @param startRoute the top level route the app opens on. Must be one of [topLevelRoutes].
  * @param topLevelRoutes the navigation bar's destinations, one back stack each.
+ * @param onCreated runs once on a freshly created state, never on a restored one, so whatever it
+ *   opens is not opened again after a configuration change or process death.
  */
 @Composable
 fun rememberAppNavigationState(
-    launch: NavigationLaunch,
     startRoute: NavKey,
     topLevelRoutes: Set<NavKey>,
+    onCreated: (AppNavigationState) -> Unit,
 ): AppNavigationState {
+    var isNew = false
     val topLevelRoute = rememberSerializable(
         startRoute, topLevelRoutes,
         serializer = MutableStateSerializer(NavKeySerializer()),
     ) {
-        mutableStateOf(launch.tab?.root ?: startRoute)
+        isNew = true
+        mutableStateOf(startRoute)
     }
-    val waitingLinkTab = rememberSerializable(
+    val pendingLinkKind = rememberSerializable(
         startRoute, topLevelRoutes,
-        serializer = MutableStateSerializer(NavKeySerializer<NavKey>().nullable),
+        serializer = MutableStateSerializer(PendingLink.serializer().nullable),
     ) {
-        mutableStateOf(launch.waitingLinkTab)
+        mutableStateOf<PendingLink?>(null)
     }
 
-    val overlayStack = rememberNavBackStack(*launch.overlay.toTypedArray())
-    val backStacks = topLevelRoutes.associateWith { key ->
-        rememberNavBackStack(*launch.tabStack(key).toTypedArray())
-    }
+    val overlayStack = rememberNavBackStack()
+    val pendingLinkStack = rememberNavBackStack()
+    val backStacks = topLevelRoutes.associateWith { key -> rememberNavBackStack(key) }
 
     return remember(startRoute, topLevelRoutes) {
         AppNavigationState(
             overlayStack = overlayStack,
             topLevelRoute = topLevelRoute,
             backStacks = backStacks,
-            waitingLinkTab = waitingLinkTab,
-        )
+            pendingLinkStack = pendingLinkStack,
+            pendingLinkKind = pendingLinkKind,
+        ).also { if (isNew) onCreated(it) }
     }
 }
 
 /**
- * The app's navigation state, modified through [AppNavigator]. It holds two things:
+ * The app's navigation state, modified through [AppNavigator]. It holds:
  *
- * - The **overlay stack**: the unlock gate, first run, and a deep link placed on the overlay, which
- *   waits under the gate until it goes. While it holds anything it is all that shows.
+ * - The **overlay stack**: the unlock gate, first run, or a placed flow that stands on its own.
+ *   While it holds anything it is all that shows.
  * - One **back stack per top level route**, each keeping its own history. Only the selected one is
- *   shown, with nothing underneath it, so back out of its base leaves the app. A link placed in a
- *   tab is put on top of that tab's root.
+ *   shown, with nothing underneath it, so back out of its base leaves the app.
+ * - The **pending link**: a link that has not been shown yet because the gate or first run is up.
+ *   It sits in no stack until it is placed.
  */
 class AppNavigationState(
     val overlayStack: NavBackStack<NavKey>,
     topLevelRoute: MutableState<NavKey>,
     val backStacks: Map<NavKey, NavBackStack<NavKey>>,
-    waitingLinkTab: MutableState<NavKey?>,
+    val pendingLinkStack: NavBackStack<NavKey>,
+    pendingLinkKind: MutableState<PendingLink?>,
 ) {
 
     /** The selected navigation bar destination. */
     var topLevelRoute: NavKey by topLevelRoute
 
-    /** The tab holding a link the user has not seen yet, under the gate or first run. */
-    var waitingLinkTab: NavKey? by waitingLinkTab
+    private var pendingLinkKind: PendingLink? by pendingLinkKind
+
+    var pendingLink: DeepLink?
+        get() = pendingLinkKind?.let { DeepLink(pendingLinkStack.toList(), it) }
+        set(link) {
+            pendingLinkStack.clear()
+            link?.let { pendingLinkStack.addAll(it.backStack) }
+            pendingLinkKind = link?.pending
+        }
 
     /** Whether the overlay owns the window, hiding the app proper underneath. */
     val isOverlaid: Boolean get() = overlayStack.isNotEmpty()

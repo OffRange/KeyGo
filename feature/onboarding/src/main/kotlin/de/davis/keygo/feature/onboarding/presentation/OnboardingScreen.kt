@@ -55,6 +55,7 @@ import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import de.davis.keygo.core.ui.navigation.PendingLink
 import de.davis.keygo.core.security.presentation.rememberHandoffLauncher
 import de.davis.keygo.core.util.onFailure
 import de.davis.keygo.core.util.presentation.ObserveAsEvents
@@ -72,12 +73,12 @@ private val OnboardingMaxWidth = 480.dp
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class, ExperimentalMaterial3Api::class)
 @Composable
-fun OnboardingScreen(route: OnboardingRoute, onSuccess: () -> Unit) {
+fun OnboardingScreen(route: OnboardingRoute, pendingLink: PendingLink?, onSuccess: () -> Unit) {
     val viewModel = koinViewModel<OnboardingViewModel> { parametersOf(route) }
     val viewModelState by viewModel.state.collectAsStateWithLifecycle()
-    // A newer link replaces the route but keeps this ViewModel, so the welcome reads the route.
+    // The waiting link can change while first run is up, so the welcome reads it from navigation.
     val state = viewModelState.let {
-        if (it is OnboardingUiState.Welcome) it.copy(pendingLink = route.pending)
+        if (it is OnboardingUiState.Welcome) it.copy(pendingLink = pendingLink)
         else it
     }
     val stepProgress by viewModel.stepProgress.collectAsStateWithLifecycle()

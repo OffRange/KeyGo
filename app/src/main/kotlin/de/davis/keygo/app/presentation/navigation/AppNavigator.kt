@@ -3,7 +3,6 @@ package de.davis.keygo.app.presentation.navigation
 import androidx.navigation3.runtime.NavBackStack
 import androidx.navigation3.runtime.NavKey
 import de.davis.keygo.core.presentation.model.RouteDestination
-import de.davis.keygo.core.ui.navigation.PendingLink
 import de.davis.keygo.feature.auth.presentation.AuthRoute
 import de.davis.keygo.feature.onboarding.presentation.OnboardingRoute
 
@@ -73,89 +72,68 @@ class AppNavigator(val state: AppNavigationState) {
     }
 
     /**
-     * Lifts the gate, revealing whatever waited under it: a deep link's destination, or, with
-     * nothing on the overlay any more, the app proper. Only gates reach here; first run is taken
-     * down with [finishFirstRun].
+     * Lifts the gate, revealing what is under it or, when a link is waiting, placing that link.
+     * Only gates reach here; first run is taken down with [finishFirstRun].
      */
     fun unlock() {
         if (!state.isGated) return
         state.overlayStack.removeLastOrNull()
-        state.waitingLinkTab = null
+        takePendingLink()
     }
 
-    /**
-     * Opens a link that arrived while the app was already running. Under a live session it opens
-     * directly: the user already unlocked, and the auto-lock setting decides how long that holds.
-     * Otherwise it has to pass the gate: a gate or first run already up stays, anything else gets a
-     * fresh gate pushed. Deliberately not gated itself - it never puts anything above a gate.
-     *
-     * A link placed on the overlay goes under that gate. One placed in a tab replaces that tab's
-     * stack with the tab's root and the link's back stack, and selects it; the gate hides it the
-     * same way, since nothing under the overlay shows while it holds anything.
-     *
-     * The newest link replaces an earlier one rather than queueing behind it. Below the gate or
-     * first run, the overlay only ever holds a link's flow, so that flow is what gives way, and a
-     * tab still holding a link the user has not seen is reset to its root. Under a live session
-     * nothing is waiting: an earlier tab flow has been seen, so it is left as it is.
-     *
-     * A gate or first run already up is reworded for the newest link. Its content key leaves the
-     * link out, so the swap keeps the same screen: no second biometric prompt, no lost typing.
-     */
-    fun openDeepLink(link: DeepLink, isSessionActive: Boolean) {
-        val wasCovered = state.isCovered
-        if (wasCovered) dropWaitingLink()
-        val tabRoot = link.pending.tabRoot()
-        val waiting = if (tabRoot == null) link.backStack else emptyList()
-        replaceOverlayLink(waiting, link.pending, isSessionActive)
-        if (tabRoot != null) openInTab(tabRoot, link.backStack)
-        if (wasCovered) rewordCover(link.pending)
-    }
-
-    private fun rewordCover(pending: PendingLink) {
-        val overlay = state.overlayStack
-        overlay[overlay.lastIndex] = when (val cover = overlay.last()) {
-            is AuthRoute -> cover.copy(pending = pending)
-            is OnboardingRoute -> cover.copy(pending = pending)
-            else -> return
-        }
-    }
-
-    /** Puts [waiting] on the overlay in place of an earlier link's flow, under the gate if one is due. */
-    private fun replaceOverlayLink(waiting: List<NavKey>, pending: PendingLink, isSessionActive: Boolean) {
-        val overlay = state.overlayStack
-        if (state.isCovered) {
-            overlay.subList(0, overlay.lastIndex).clear()
-            overlay.addAll(0, waiting)
-            return
-        }
-
-        overlay.clear()
-        overlay.addAll(waiting)
-        if (!isSessionActive) overlay.add(AuthRoute(pending = pending))
-    }
-
-    private fun openInTab(root: NavKey, backStack: List<NavKey>) {
-        val tab = state.backStacks.getValue(root)
-        tab.popToBase()
-        tab.addAll(backStack)
-        state.topLevelRoute = root
-        if (state.isCovered) state.waitingLinkTab = root
-    }
-
-    private fun dropWaitingLink() {
-        val tab = state.waitingLinkTab ?: return
-        state.backStacks.getValue(tab).popToBase()
-        state.waitingLinkTab = null
-    }
-
-    /**
-     * Takes first run down the same way: only first run itself goes, so a deep link's destination
-     * that waited under it is what shows next.
-     */
+    /** Takes first run down the same way, placing a link that waited for it. */
     fun finishFirstRun() {
         if (state.overlayStack.lastOrNull() !is OnboardingRoute) return
         state.overlayStack.removeLastOrNull()
-        state.waitingLinkTab = null
+        takePendingLink()
+    }
+
+    /**
+     * Starts a freshly created navigation. A plain launch opens on the gate, or on first run without
+     * an account, even under a live session. A [link] under a live session opens directly;
+     * otherwise it waits for the gate or first run.
+     */
+    fun launch(link: DeepLink?, hasAccess: Boolean, isSessionActive: Boolean) {
+        if (link != null && isSessionActive) return place(link)
+        state.pendingLink = link
+        state.overlayStack.add(if (hasAccess) AuthRoute() else OnboardingRoute())
+    }
+
+    /**
+     * Opens a link that arrived while the app was running. Under a live session with nothing
+     * covering the app it is placed straight away: the user already unlocked, and the auto-lock
+     * setting decides how long that holds. Otherwise it waits in [AppNavigationState.pendingLink]
+     * behind the gate or first run, pushing a fresh gate if neither is up. The newest link replaces
+     * one already waiting. Deliberately not gated itself - it never puts anything above a gate.
+     */
+    fun openDeepLink(link: DeepLink, isSessionActive: Boolean) {
+        if (state.isCovered || !isSessionActive) {
+            state.pendingLink = link
+            lock()
+        } else place(link)
+    }
+
+    private fun takePendingLink() {
+        val link = state.pendingLink ?: return
+        state.pendingLink = null
+        place(link)
+    }
+
+    /**
+     * The one place that knows where a link goes: on the overlay, replacing whatever flow is there,
+     * or on top of its tab's root, replacing what that tab held, with the tab selected.
+     */
+    private fun place(link: DeepLink) {
+        state.overlayStack.clear()
+        val root = link.pending.tabRoot()
+        if (root == null) state.overlayStack.addAll(link.backStack)
+        else {
+            state.backStacks.getValue(root).run {
+                popToBase()
+                addAll(link.backStack)
+            }
+            state.topLevelRoute = root
+        }
     }
 
     /**
