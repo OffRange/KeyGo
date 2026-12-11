@@ -33,6 +33,7 @@ import de.davis.keygo.app.presentation.navigation.launchNavigation
 import de.davis.keygo.app.presentation.navigation.rememberAppNavigationState
 import de.davis.keygo.app.presentation.navigation.resolveAppShell
 import de.davis.keygo.app.presentation.navigation.toDeepLinkRequest
+import de.davis.keygo.app.presentation.navigation.toLaunchLinkRequest
 import de.davis.keygo.core.presentation.model.RouteDestination
 import de.davis.keygo.core.sync.domain.stepup.StepUpPrompter
 import de.davis.keygo.core.ui.composition.LocalIsInSinglePaneMode
@@ -56,7 +57,7 @@ class MainActivity : FragmentActivity() {
 
         // A recreated Activity already restored the tab the request selected.
         if (savedInstanceState == null) viewModel.onIntentAction(intent.action)
-        viewModel.onLaunchLink(intent.toDeepLinkRequest())
+        viewModel.onLaunchLink(intent.toLaunchLinkRequest())
 
         splashScreen.setKeepOnScreenCondition {
             viewModel.isReturningUser.value == null

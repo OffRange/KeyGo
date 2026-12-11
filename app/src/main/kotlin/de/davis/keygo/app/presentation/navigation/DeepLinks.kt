@@ -57,6 +57,14 @@ fun Intent.toDeepLinkRequest(): DeepLinkRequest? =
     if (data == null && extras == null) null
     else DeepLinkRequest(this)
 
+/**
+ * The link an Activity was started with. None when Recents started it: Android hands back the
+ * intent that first created the task, and the link in it was already followed.
+ */
+fun Intent.toLaunchLinkRequest(): DeepLinkRequest? =
+    if ((flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) != 0) null
+    else toDeepLinkRequest()
+
 /** Asks every feature's matcher in turn, first match wins. */
 fun List<LinkMatcher>.match(request: DeepLinkRequest): LinkMatch? =
     firstNotNullOfOrNull { matcher -> matcher.match(request) }
