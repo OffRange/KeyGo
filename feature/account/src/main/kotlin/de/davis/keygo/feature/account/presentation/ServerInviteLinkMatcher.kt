@@ -4,7 +4,7 @@ import androidx.navigation3.runtime.deeplink.DeepLinkRequest
 import de.davis.keygo.core.ui.navigation.LinkMatch
 import de.davis.keygo.core.ui.navigation.LinkMatcher
 import de.davis.keygo.core.ui.navigation.PendingLink
-import de.davis.keygo.core.util.isSuccess
+import de.davis.keygo.core.util.Result
 import de.davis.keygo.rust.invite.InviteLinkParser
 import de.davis.keygo.rust.invite.parseWithResult
 import org.koin.core.annotation.Single
@@ -23,11 +23,13 @@ class ServerInviteLinkMatcher(
         val invite = uri.toString()
         val key = ConnectServerRoute(invite = invite)
 
+        val error = (inviteLinkParser.parseWithResult(invite) as? Result.Failure)?.error
         return LinkMatch(
             key = key,
             kind = PendingLink.ServerInvite,
-            isReadable = inviteLinkParser.parseWithResult(invite).isSuccess(),
+            isReadable = error == null,
             backStack = listOf(AccountRoute, key),
+            rejection = error?.let(::InvalidInviteLink),
         )
     }
 

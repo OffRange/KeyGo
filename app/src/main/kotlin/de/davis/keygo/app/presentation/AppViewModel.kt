@@ -9,6 +9,7 @@ import de.davis.keygo.app.presentation.navigation.match
 import de.davis.keygo.core.identity.domain.repository.AccountRepository
 import de.davis.keygo.core.security.domain.Session
 import de.davis.keygo.core.ui.navigation.LinkMatcher
+import de.davis.keygo.core.ui.navigation.LinkRejection
 import de.davis.keygo.core.ui.navigation.PendingLink
 import de.davis.keygo.feature.password_health.domain.PasswordHealthAttention
 import de.davis.keygo.legacy_migration.domain.usecase.HasMainPasswordUseCase
@@ -98,7 +99,7 @@ internal class AppViewModel(
     ) {
         val match = request?.let(linkMatchers::match) ?: return
         if (match.isReadable) onAccepted(DeepLink(match.backStack, match.kind))
-        else _rejectedLink.value = RejectedLink(match.kind, closesApp)
+        else _rejectedLink.value = RejectedLink(match.kind, closesApp, match.rejection)
     }
 
     fun onRejectedLinkDismissed() {
@@ -114,4 +115,8 @@ internal class AppViewModel(
  * A link that could not be read. [closesApp] when the Activity was started only to take it: there
  * is nothing else to show, so dismissing the report hands back to the app that sent it.
  */
-internal data class RejectedLink(val pending: PendingLink, val closesApp: Boolean)
+internal data class RejectedLink(
+    val pending: PendingLink,
+    val closesApp: Boolean,
+    val rejection: LinkRejection? = null,
+)

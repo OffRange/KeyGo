@@ -4,7 +4,9 @@ import androidx.core.net.toUri
 import androidx.navigation3.runtime.deeplink.DeepLinkRequest
 import de.davis.keygo.core.ui.navigation.PendingLink
 import de.davis.keygo.rust.FakeInviteLinkParser
+import de.davis.keygo.rust.invite.InviteLinkError
 import de.davisalessandro.keygo.rust.InviteLink
+import de.davisalessandro.keygo.rust.InviteLinkException
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
@@ -50,7 +52,22 @@ class ServerInviteLinkMatcherTest {
 
     @Test
     fun a_malformed_invite_still_matches_but_is_unreadable() {
-        assertFalse(assertNotNull(match("keygo://invite?s=nope")).isReadable)
+        val match = assertNotNull(match("keygo://invite?s=nope"))
+
+        assertFalse(match.isReadable)
+        assertEquals(InvalidInviteLink(InviteLinkError.NotAnInvite), match.rejection)
+    }
+
+    @Test
+    fun an_unreadable_invite_says_which_part_is_wrong() {
+        parser.errors = mapOf(BAD_CODE_LINK to InviteLinkException.InvalidCode())
+
+        assertEquals(InvalidInviteLink(InviteLinkError.InvalidCode), assertNotNull(match(BAD_CODE_LINK)).rejection)
+    }
+
+    @Test
+    fun a_readable_invite_has_no_rejection() {
+        assertNull(assertNotNull(match(INVITE_LINK)).rejection)
     }
 
     @Test
@@ -68,5 +85,6 @@ class ServerInviteLinkMatcherTest {
     private companion object {
         const val INVITE_LINK =
             "keygo://invite?s=https%3A%2F%2Fvault.example.org&c=7KQ2-M9XD-4HPA"
+        const val BAD_CODE_LINK = "keygo://invite?s=https%3A%2F%2Fvault.example.org&c=BAD"
     }
 }

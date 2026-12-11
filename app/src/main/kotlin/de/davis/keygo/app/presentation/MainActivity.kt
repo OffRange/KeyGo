@@ -93,6 +93,7 @@ class MainActivity : FragmentActivity() {
                     rejectedLink?.let { rejected ->
                         RejectedLinkDialog(
                             pending = rejected.pending,
+                            rejection = rejected.rejection,
                             onDismiss = {
                                 if (rejected.closesApp) finish()
                                 else viewModel.onRejectedLinkDismissed()
