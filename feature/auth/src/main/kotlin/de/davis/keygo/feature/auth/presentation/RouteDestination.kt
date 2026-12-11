@@ -9,4 +9,10 @@ import kotlinx.serialization.Serializable
 data class AuthRoute(
     val pending: PendingLink? = null,
     val showBiometricPromptIfPossible: Boolean = true,
-) : NavKey
+) : NavKey {
+
+    // A link arriving while the gate is up rewords it by replacing this key. Leaving [pending] out
+    // of the content key keeps the same screen and ViewModel, so the biometric prompt is not
+    // shown a second time.
+    fun contentKey(): String = "AuthRoute:$showBiometricPromptIfPossible"
+}

@@ -7,7 +7,10 @@ fun EntryProviderScope<NavKey>.authEntries(
     metadata: Map<String, Any> = emptyMap(),
     onSuccess: () -> Unit,
 ) {
-    entry<AuthRoute>(metadata = metadata) { route ->
+    entry<AuthRoute>(
+        metadata = metadata,
+        clazzContentKey = { it.contentKey() },
+    ) { route ->
         AuthScreen(route = route, onSuccess = onSuccess)
     }
 }

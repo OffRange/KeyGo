@@ -9,7 +9,10 @@ fun EntryProviderScope<NavKey>.onboardingEntries(
     metadata: Map<String, Any> = emptyMap(),
     onSuccess: () -> Unit,
 ) {
-    entry<OnboardingRoute>(metadata = metadata) { route ->
+    entry<OnboardingRoute>(
+        metadata = metadata,
+        clazzContentKey = { ONBOARDING_CONTENT_KEY },
+    ) { route ->
         OnboardingScreen(route = route, onSuccess = onSuccess)
     }
 }
@@ -17,3 +20,7 @@ fun EntryProviderScope<NavKey>.onboardingEntries(
 /** [pending] names a deep link waiting under first run, so the welcome can mention it. */
 @Serializable
 data class OnboardingRoute(val pending: PendingLink? = null) : NavKey
+
+// A link arriving during first run rewords it by replacing the route. One content key for every
+// [OnboardingRoute] keeps the flow, and what the user already typed, across that swap.
+private const val ONBOARDING_CONTENT_KEY = "OnboardingRoute"

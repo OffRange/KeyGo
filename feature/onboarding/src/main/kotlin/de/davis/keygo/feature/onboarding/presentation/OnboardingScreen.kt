@@ -74,7 +74,12 @@ private val OnboardingMaxWidth = 480.dp
 @Composable
 fun OnboardingScreen(route: OnboardingRoute, onSuccess: () -> Unit) {
     val viewModel = koinViewModel<OnboardingViewModel> { parametersOf(route) }
-    val state by viewModel.state.collectAsStateWithLifecycle()
+    val viewModelState by viewModel.state.collectAsStateWithLifecycle()
+    // A newer link replaces the route but keeps this ViewModel, so the welcome reads the route.
+    val state = viewModelState.let {
+        if (it is OnboardingUiState.Welcome) it.copy(pendingLink = route.pending)
+        else it
+    }
     val stepProgress by viewModel.stepProgress.collectAsStateWithLifecycle()
 
     val loading by viewModel.loading.collectAsStateWithLifecycle()

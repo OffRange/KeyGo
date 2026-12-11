@@ -3,6 +3,7 @@ package de.davis.keygo.app.presentation.navigation
 import androidx.navigation3.runtime.NavBackStack
 import androidx.navigation3.runtime.NavKey
 import de.davis.keygo.core.presentation.model.RouteDestination
+import de.davis.keygo.core.ui.navigation.PendingLink
 import de.davis.keygo.feature.auth.presentation.AuthRoute
 import de.davis.keygo.feature.onboarding.presentation.OnboardingRoute
 
@@ -96,12 +97,26 @@ class AppNavigator(val state: AppNavigationState) {
      * first run, the overlay only ever holds a link's flow, so that flow is what gives way, and a
      * tab still holding a link the user has not seen is reset to its root. Under a live session
      * nothing is waiting: an earlier tab flow has been seen, so it is left as it is.
+     *
+     * A gate or first run already up is reworded for the newest link. Its content key leaves the
+     * link out, so the swap keeps the same screen: no second biometric prompt, no lost typing.
      */
     fun openDeepLink(link: DeepLink, isSessionActive: Boolean) {
-        if (state.isCovered) dropWaitingLink()
+        val wasCovered = state.isCovered
+        if (wasCovered) dropWaitingLink()
         when (val placement = link.pending.placement()) {
             LinkPlacement.Overlay -> openOnOverlay(link, isSessionActive)
             is LinkPlacement.Tab -> openInTab(placement.root, link, isSessionActive)
+        }
+        if (wasCovered) rewordCover(link.pending)
+    }
+
+    private fun rewordCover(pending: PendingLink) {
+        val overlay = state.overlayStack
+        overlay[overlay.lastIndex] = when (val cover = overlay.last()) {
+            is AuthRoute -> cover.copy(pending = pending)
+            is OnboardingRoute -> cover.copy(pending = pending)
+            else -> return
         }
     }
 

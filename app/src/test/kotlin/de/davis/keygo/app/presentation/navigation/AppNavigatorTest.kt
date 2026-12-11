@@ -242,7 +242,10 @@ class AppNavigatorTest {
 
         navigator.openDeepLink(TOTP_LINK, isSessionActive = false)
 
-        assertEquals(listOf(SelectItemForTotpRoute(DEEP_LINK_URI), AuthRoute()), navigator.shown)
+        assertEquals(
+            listOf(SelectItemForTotpRoute(DEEP_LINK_URI), AuthRoute(pending = PendingLink.TotpImport)),
+            navigator.shown,
+        )
 
         navigator.unlock()
 
@@ -255,7 +258,10 @@ class AppNavigatorTest {
 
         navigator.openDeepLink(TOTP_LINK, isSessionActive = false)
 
-        assertEquals(listOf(SelectItemForTotpRoute(DEEP_LINK_URI), OnboardingRoute()), navigator.shown)
+        assertEquals(
+            listOf(SelectItemForTotpRoute(DEEP_LINK_URI), OnboardingRoute(pending = PendingLink.TotpImport)),
+            navigator.shown,
+        )
     }
 
     @Test
@@ -421,8 +427,8 @@ class AppNavigatorTest {
 
         navigator.openDeepLink(INVITE_LINK, isSessionActive = false)
 
-        assertEquals(listOf(AuthRoute()), navigator.state.overlayStack.toList())
-        assertEquals(listOf(AuthRoute()), navigator.displayed)
+        assertEquals(listOf(AuthRoute(pending = PendingLink.ServerInvite)), navigator.state.overlayStack.toList())
+        assertEquals(listOf(AuthRoute(pending = PendingLink.ServerInvite)), navigator.displayed)
         assertEquals(SettingsRoute, navigator.state.topLevelRoute)
         assertEquals(
             listOf(SettingsRoute) + INVITE_LINK.backStack,
@@ -440,7 +446,7 @@ class AppNavigatorTest {
 
         navigator.openDeepLink(INVITE_LINK, isSessionActive = false)
 
-        assertEquals(listOf(AuthRoute()), navigator.state.overlayStack.toList())
+        assertEquals(listOf(AuthRoute(pending = PendingLink.ServerInvite)), navigator.state.overlayStack.toList())
 
         navigator.unlock()
 
@@ -453,9 +459,26 @@ class AppNavigatorTest {
 
         navigator.openDeepLink(INVITE_LINK, isSessionActive = false)
 
-        assertEquals(listOf(OnboardingRoute()), navigator.state.overlayStack.toList())
-        assertEquals(listOf(OnboardingRoute()), navigator.displayed)
+        val firstRun = OnboardingRoute(pending = PendingLink.ServerInvite)
+        assertEquals(listOf(firstRun), navigator.state.overlayStack.toList())
+        assertEquals(listOf(firstRun), navigator.displayed)
         assertEquals(SettingsRoute, navigator.state.topLevelRoute)
+    }
+
+    // ---- the gate names the newest link ----
+
+    @Test
+    fun `rewording the gate keeps its screen`() {
+        assertEquals(AuthRoute().contentKey(), AuthRoute(pending = PendingLink.ServerInvite).contentKey())
+    }
+
+    @Test
+    fun `a link arriving during first run rewords it`() {
+        val navigator = launched(launchNavigation(INVITE_LINK, hasAccess = false, isSessionActive = false))
+
+        navigator.openDeepLink(TOTP_LINK, isSessionActive = false)
+
+        assertEquals(OnboardingRoute(pending = PendingLink.TotpImport), navigator.state.overlayStack.last())
     }
 
     // ---- a newer link wipes a link waiting in a tab ----
@@ -468,7 +491,7 @@ class AppNavigatorTest {
 
         assertEquals(listOf(SettingsRoute), navigator.state.backStacks.getValue(SettingsRoute).toList())
         assertEquals(
-            listOf(SelectItemForTotpRoute(DEEP_LINK_URI), AuthRoute(pending = PendingLink.ServerInvite)),
+            listOf(SelectItemForTotpRoute(DEEP_LINK_URI), AuthRoute(pending = PendingLink.TotpImport)),
             navigator.shown,
         )
 
@@ -493,7 +516,7 @@ class AppNavigatorTest {
 
         navigator.openDeepLink(INVITE_LINK, isSessionActive = false)
 
-        assertEquals(listOf(AuthRoute(pending = PendingLink.TotpImport)), navigator.state.overlayStack.toList())
+        assertEquals(listOf(AuthRoute(pending = PendingLink.ServerInvite)), navigator.state.overlayStack.toList())
         assertEquals(
             listOf(SettingsRoute) + INVITE_LINK.backStack,
             navigator.state.backStacks.getValue(SettingsRoute).toList(),
