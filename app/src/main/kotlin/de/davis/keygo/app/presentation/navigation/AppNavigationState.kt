@@ -3,8 +3,6 @@ package de.davis.keygo.app.presentation.navigation
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSerializable
 import androidx.compose.runtime.setValue
 import androidx.navigation3.runtime.NavBackStack
 import androidx.navigation3.runtime.NavEntry
@@ -20,31 +18,6 @@ import kotlinx.serialization.KSerializer
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.encoding.Decoder
 import kotlinx.serialization.encoding.Encoder
-
-/**
- * Creates the app's navigator. Its state survives configuration changes and process death, and only
- * a freshly created one is launched, so [launchLink] is never opened a second time.
- *
- * @param startRoute the top level route the app opens on. Must be one of [topLevelRoutes].
- * @param topLevelRoutes the navigation bar's destinations, one back stack each.
- */
-@Composable
-fun rememberAppNavigator(
-    startRoute: NavKey,
-    topLevelRoutes: Set<NavKey>,
-    launchLink: DeepLink?,
-    hasAccess: Boolean,
-    isSessionActive: Boolean,
-): AppNavigator {
-    val state = rememberSerializable(serializer = AppNavigationState.Serializer) {
-        AppNavigationState(
-            overlayStack = NavBackStack(),
-            topLevelRoute = startRoute,
-            backStacks = topLevelRoutes.associateWith { NavBackStack<NavKey>(it) },
-        ).also { AppNavigator(it).launch(launchLink, hasAccess, isSessionActive) }
-    }
-    return remember(state) { AppNavigator(state) }
-}
 
 /**
  * The app's navigation state, modified through [AppNavigator]. It holds:
