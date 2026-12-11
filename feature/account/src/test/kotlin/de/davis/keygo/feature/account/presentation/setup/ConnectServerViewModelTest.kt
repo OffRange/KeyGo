@@ -1107,7 +1107,7 @@ class ConnectServerViewModelTest {
 
     @Test
     fun an_invite_while_connected_is_refused_without_contacting_any_server() = runTest(dispatcher) {
-        serverLinks.link.value = ServerLink.Connected(UUID.randomUUID(), "https://home.example.net", "me")
+        serverLinks.link.value = CONNECTED
         val vm = viewModel(ConnectServerRoute(invite = INVITE_LINK))
         runCurrent()
 
@@ -1118,7 +1118,7 @@ class ConnectServerViewModelTest {
 
     @Test
     fun dismissing_already_connected_leaves_the_flow() = runTest(dispatcher) {
-        serverLinks.link.value = ServerLink.Connected(UUID.randomUUID(), "https://home.example.net", "me")
+        serverLinks.link.value = CONNECTED
         val vm = viewModel(ConnectServerRoute(invite = INVITE_LINK))
         runCurrent()
 
@@ -1139,7 +1139,7 @@ class ConnectServerViewModelTest {
 
     @Test
     fun a_scan_while_connected_is_refused_too() = runTest(dispatcher) {
-        serverLinks.link.value = ServerLink.Connected(UUID.randomUUID(), "https://home.example.net", "me")
+        serverLinks.link.value = CONNECTED
         val vm = viewModel(ConnectServerRoute(scanInvite = true))
 
         vm.onEvent(ConnectServerUiEvent.CodesScanned(listOf(INVITE_LINK)))
@@ -1227,7 +1227,6 @@ class ConnectServerViewModelTest {
         vm.onEvent(ConnectServerUiEvent.CloseScan)
         runCurrent()
         assertEquals(null, vm.state.value.inviteScanError)
-        // A scanned code can be scanned again, so nothing of it is kept.
         assertEquals("", vm.state.value.enterDomainState.addressTextFieldState.text.toString())
     }
 
@@ -1308,3 +1307,4 @@ class ConnectServerViewModelTest {
 
 private const val INVITE_LINK = "keygo://invite?s=https%3A%2F%2Fvault.example.org&c=7KQ2-M9XD-4HPA"
 private val INVITE = InviteLink(serverUrl = "https://vault.example.org", code = "7KQ2M9XD4HPA")
+private val CONNECTED = ServerLink.Connected(UUID.randomUUID(), "https://home.example.net", "me")

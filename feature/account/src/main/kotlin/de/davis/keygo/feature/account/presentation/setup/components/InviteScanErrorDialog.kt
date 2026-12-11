@@ -1,8 +1,5 @@
 package de.davis.keygo.feature.account.presentation.setup.components
 
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -21,16 +18,11 @@ internal fun InviteScanErrorDialog(
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        confirmButton = {
-            TextButton(onClick = onDismiss) {
-                Text(text = stringResource(R.string.invite_scan_error_dismiss))
-            }
-        },
+    InviteNoticeDialog(
+        title = stringResource(error.titleRes),
+        text = error.message(),
+        onDismiss = onDismiss,
         modifier = modifier,
-        title = { Text(text = stringResource(error.titleRes)) },
-        text = { Text(text = error.message()) },
     )
 }
 

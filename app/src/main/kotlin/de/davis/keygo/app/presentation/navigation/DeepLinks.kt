@@ -17,19 +17,13 @@ import de.davis.keygo.feature.settings.presentation.SettingsRoute
  */
 data class DeepLink(val backStack: List<NavKey>, val pending: PendingLink)
 
-/** Where a link's back stack goes. */
-sealed interface LinkPlacement {
-
-    /** On the overlay, above every tab: a flow that stands on its own and is left when it ends. */
-    data object Overlay : LinkPlacement
-
-    /** In the tab [root] belongs to, on top of [root], so back walks up to the tab itself. */
-    data class Tab(val root: NavKey) : LinkPlacement
-}
-
-fun PendingLink.placement(): LinkPlacement = when (this) {
-    PendingLink.TotpImport -> LinkPlacement.Overlay
-    PendingLink.ServerInvite -> LinkPlacement.Tab(SettingsRoute)
+/**
+ * The tab whose root a link's back stack is put on top of, so back walks up to the tab itself; null
+ * for a link that stands on its own on the overlay and is left when it ends.
+ */
+fun PendingLink.tabRoot(): NavKey? = when (this) {
+    PendingLink.TotpImport -> null
+    PendingLink.ServerInvite -> SettingsRoute
 }
 
 /**
@@ -40,11 +34,9 @@ data class NavigationLaunch(val overlay: List<NavKey>, val tab: TabLaunch? = nul
 
 data class TabLaunch(val root: NavKey, val stack: List<NavKey>)
 
-/** The tab a link waits in at launch: its tab, when the overlay hides it. */
 val NavigationLaunch.waitingLinkTab: NavKey?
     get() = if (overlay.isEmpty()) null else tab?.root
 
-/** The stack the tab [route] starts with: the link's, if it was placed there, otherwise the root alone. */
 fun NavigationLaunch.tabStack(route: NavKey): List<NavKey> =
     if (tab?.root == route) tab.stack
     else listOf(route)
@@ -87,7 +79,5 @@ fun launchNavigation(link: DeepLink?, hasAccess: Boolean, isSessionActive: Boole
     return NavigationLaunch(waiting + gate, tab)
 }
 
-private fun DeepLink.tabLaunch(): TabLaunch? = when (val placement = pending.placement()) {
-    LinkPlacement.Overlay -> null
-    is LinkPlacement.Tab -> TabLaunch(placement.root, listOf(placement.root) + backStack)
-}
+private fun DeepLink.tabLaunch(): TabLaunch? =
+    pending.tabRoot()?.let { root -> TabLaunch(root, listOf(root) + backStack) }

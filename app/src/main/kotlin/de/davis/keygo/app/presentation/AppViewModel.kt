@@ -118,5 +118,5 @@ internal class AppViewModel(
 internal data class RejectedLink(
     val pending: PendingLink,
     val closesApp: Boolean,
-    val rejection: LinkRejection? = null,
+    val rejection: LinkRejection?,
 )

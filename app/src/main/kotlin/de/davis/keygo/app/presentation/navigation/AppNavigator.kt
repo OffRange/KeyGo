@@ -104,10 +104,10 @@ class AppNavigator(val state: AppNavigationState) {
     fun openDeepLink(link: DeepLink, isSessionActive: Boolean) {
         val wasCovered = state.isCovered
         if (wasCovered) dropWaitingLink()
-        when (val placement = link.pending.placement()) {
-            LinkPlacement.Overlay -> openOnOverlay(link, isSessionActive)
-            is LinkPlacement.Tab -> openInTab(placement.root, link, isSessionActive)
-        }
+        val tabRoot = link.pending.tabRoot()
+        val waiting = if (tabRoot == null) link.backStack else emptyList()
+        replaceOverlayLink(waiting, link.pending, isSessionActive)
+        if (tabRoot != null) openInTab(tabRoot, link.backStack)
         if (wasCovered) rewordCover(link.pending)
     }
 
@@ -120,30 +120,24 @@ class AppNavigator(val state: AppNavigationState) {
         }
     }
 
-    private fun openOnOverlay(link: DeepLink, isSessionActive: Boolean) {
+    /** Puts [waiting] on the overlay in place of an earlier link's flow, under the gate if one is due. */
+    private fun replaceOverlayLink(waiting: List<NavKey>, pending: PendingLink, isSessionActive: Boolean) {
         val overlay = state.overlayStack
         if (state.isCovered) {
             overlay.subList(0, overlay.lastIndex).clear()
-            overlay.addAll(0, link.backStack)
+            overlay.addAll(0, waiting)
             return
         }
 
         overlay.clear()
-        overlay.addAll(link.backStack)
-        if (!isSessionActive) overlay.add(AuthRoute(pending = link.pending))
+        overlay.addAll(waiting)
+        if (!isSessionActive) overlay.add(AuthRoute(pending = pending))
     }
 
-    private fun openInTab(root: NavKey, link: DeepLink, isSessionActive: Boolean) {
-        val overlay = state.overlayStack
-        if (state.isCovered) overlay.subList(0, overlay.lastIndex).clear()
-        else {
-            overlay.clear()
-            if (!isSessionActive) overlay.add(AuthRoute(pending = link.pending))
-        }
-
+    private fun openInTab(root: NavKey, backStack: List<NavKey>) {
         val tab = state.backStacks.getValue(root)
-        tab.subList(1, tab.size).clear()
-        tab.addAll(link.backStack)
+        tab.popToBase()
+        tab.addAll(backStack)
         state.topLevelRoute = root
         if (state.isCovered) state.waitingLinkTab = root
     }

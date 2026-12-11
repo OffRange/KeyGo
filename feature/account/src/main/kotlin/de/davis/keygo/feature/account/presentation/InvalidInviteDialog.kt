@@ -1,17 +1,14 @@
 package de.davis.keygo.feature.account.presentation
 
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import de.davis.keygo.core.ui.navigation.LinkRejection
 import de.davis.keygo.feature.account.R
+import de.davis.keygo.feature.account.presentation.setup.components.InviteNoticeDialog
 import de.davis.keygo.rust.invite.InviteLinkError
 
-/** Why an invite link could not be read, as the parser said. */
 internal data class InvalidInviteLink(val error: InviteLinkError) : LinkRejection
 
 /** Reports an invite link that could not be read. Worded for a tapped link, not a scanned code. */
@@ -22,16 +19,11 @@ fun InvalidInviteDialog(
     modifier: Modifier = Modifier,
 ) {
     val error = (rejection as? InvalidInviteLink)?.error ?: InviteLinkError.NotAnInvite
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        confirmButton = {
-            TextButton(onClick = onDismiss) {
-                Text(text = stringResource(R.string.invite_scan_error_dismiss))
-            }
-        },
+    InviteNoticeDialog(
+        title = stringResource(R.string.invite_link_error_title),
+        text = stringResource(error.linkMessageRes),
+        onDismiss = onDismiss,
         modifier = modifier,
-        title = { Text(text = stringResource(R.string.invite_link_error_title)) },
-        text = { Text(text = stringResource(error.linkMessageRes)) },
     )
 }
 
