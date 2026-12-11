@@ -26,9 +26,10 @@ import androidx.navigation3.scene.DialogSceneStrategy
 import de.davis.keygo.app.presentation.component.KeyGoNavigationWrapper
 import de.davis.keygo.app.presentation.navigation.AppNavigator
 import de.davis.keygo.app.presentation.navigation.DeepLink
+import de.davis.keygo.app.presentation.navigation.NavigationLaunch
 import de.davis.keygo.app.presentation.navigation.RejectedLinkDialog
 import de.davis.keygo.app.presentation.navigation.keyGoEntryProvider
-import de.davis.keygo.app.presentation.navigation.launchStack
+import de.davis.keygo.app.presentation.navigation.launchNavigation
 import de.davis.keygo.app.presentation.navigation.rememberAppNavigationState
 import de.davis.keygo.app.presentation.navigation.resolveAppShell
 import de.davis.keygo.app.presentation.navigation.toDeepLinkRequest
@@ -70,8 +71,8 @@ class MainActivity : FragmentActivity() {
             val requestedTopLevelRoute by viewModel.requestedTopLevelRoute.collectAsState()
             val incomingDeepLink by viewModel.incomingDeepLink.collectAsState()
             val rejectedLink by viewModel.rejectedLink.collectAsState()
-            // Only read when the navigation state is first created; after that the saved stack wins.
-            val launchStack = remember { launchStack(viewModel.launchLink, hasAccess, isSessionActive) }
+            // Only read when the navigation state is first created; after that the saved stacks win.
+            val launch = remember { launchNavigation(viewModel.launchLink, hasAccess, isSessionActive) }
 
             KeyGoTheme {
                 val snackbarManager = koinInject<SnackbarManager>()
@@ -80,7 +81,7 @@ class MainActivity : FragmentActivity() {
                 ) {
                     // Started only to take a link that cannot be read: no gate, just the report.
                     if (rejectedLink?.closesApp != true) App(
-                        launchStack = launchStack,
+                        launch = launch,
                         isSessionActive = isSessionActive,
                         needsAttentionCount = needsAttentionCount,
                         requestedTopLevelRoute = requestedTopLevelRoute,
@@ -113,7 +114,7 @@ class MainActivity : FragmentActivity() {
 @OptIn(ExperimentalMaterial3AdaptiveApi::class)
 @Composable
 private fun App(
-    launchStack: List<NavKey>,
+    launch: NavigationLaunch,
     isSessionActive: Boolean,
     needsAttentionCount: Int,
     requestedTopLevelRoute: NavKey?,
@@ -122,7 +123,7 @@ private fun App(
     onDeepLinkHandled: () -> Unit,
 ) {
     val navigationState = rememberAppNavigationState(
-        launchStack = launchStack,
+        launch = launch,
         startRoute = RouteDestination.Home,
         topLevelRoutes = TopLevelRoutes,
     )

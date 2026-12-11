@@ -47,7 +47,7 @@ internal class AppViewModel(
     /** A link that arrived while the app was running, until the navigation has taken it. */
     val incomingDeepLink = _incomingDeepLink.asStateFlow()
 
-    /** The readable link this Activity was started with, which its launch stack opens. */
+    /** The readable link this Activity was started with, which its launch navigation opens. */
     var launchLink: DeepLink? = null
         private set
     private var isLaunchLinkChecked = false
@@ -97,7 +97,7 @@ internal class AppViewModel(
         onAccepted: (DeepLink) -> Unit,
     ) {
         val match = request?.let(linkMatchers::match) ?: return
-        if (match.isReadable) onAccepted(DeepLink(match.key, match.kind))
+        if (match.isReadable) onAccepted(DeepLink(match.backStack, match.kind))
         else _rejectedLink.value = RejectedLink(match.kind, closesApp)
     }
 

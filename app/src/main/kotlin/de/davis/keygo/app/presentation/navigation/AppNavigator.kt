@@ -84,25 +84,48 @@ class AppNavigator(val state: AppNavigationState) {
     /**
      * Opens a link that arrived while the app was already running. Under a live session it opens
      * directly: the user already unlocked, and the auto-lock setting decides how long that holds.
-     * Otherwise it has to pass the gate: a gate or first run already up gets the destination slid
-     * in under it, anything else gets a fresh gate pushed over the destination. Deliberately not
-     * gated itself - it never puts anything above a gate.
+     * Otherwise it has to pass the gate: a gate or first run already up stays, anything else gets a
+     * fresh gate pushed. Deliberately not gated itself - it never puts anything above a gate.
+     *
+     * A link placed on the overlay goes under that gate. One placed in a tab replaces that tab's
+     * stack with the tab's root and the link's back stack, and selects it; the gate hides it the
+     * same way, since nothing under the overlay shows while it holds anything.
      *
      * The newest link replaces an earlier one rather than queueing behind it. Below the gate or
-     * first run, the overlay only ever holds a link's flow, so that flow is what gives way; the
-     * tabs underneath are not touched.
+     * first run, the overlay only ever holds a link's flow, so that flow is what gives way.
      */
     fun openDeepLink(link: DeepLink, isSessionActive: Boolean) {
+        when (val placement = link.pending.placement()) {
+            LinkPlacement.Overlay -> openOnOverlay(link, isSessionActive)
+            is LinkPlacement.Tab -> openInTab(placement.root, link, isSessionActive)
+        }
+    }
+
+    private fun openOnOverlay(link: DeepLink, isSessionActive: Boolean) {
         val overlay = state.overlayStack
         if (state.isCovered) {
             overlay.subList(0, overlay.lastIndex).clear()
-            overlay.add(0, link.destination)
+            overlay.addAll(0, link.backStack)
             return
         }
 
         overlay.clear()
-        overlay.add(link.destination)
+        overlay.addAll(link.backStack)
         if (!isSessionActive) overlay.add(AuthRoute(pending = link.pending))
+    }
+
+    private fun openInTab(root: NavKey, link: DeepLink, isSessionActive: Boolean) {
+        val overlay = state.overlayStack
+        if (state.isCovered) overlay.subList(0, overlay.lastIndex).clear()
+        else {
+            overlay.clear()
+            if (!isSessionActive) overlay.add(AuthRoute(pending = link.pending))
+        }
+
+        val tab = state.backStacks.getValue(root)
+        tab.subList(1, tab.size).clear()
+        tab.addAll(link.backStack)
+        state.topLevelRoute = root
     }
 
     /**

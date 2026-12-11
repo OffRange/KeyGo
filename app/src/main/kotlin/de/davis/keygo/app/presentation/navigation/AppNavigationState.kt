@@ -18,18 +18,20 @@ import de.davis.keygo.core.presentation.model.RouteDestination
 import de.davis.keygo.feature.auth.presentation.AuthRoute
 import de.davis.keygo.feature.onboarding.presentation.OnboardingRoute
 import de.davis.keygo.core.ui.navigation.rememberNavEntryDecorators
+import kotlinx.serialization.builtins.nullable
 
 /**
  * Creates the app's navigation state. It survives configuration changes and process death.
  *
- * @param launchStack what the overlay starts as, bottom first. Only used the first time the state
- *   is created; after that the saved stack wins.
- * @param startRoute the top level route the app opens on. Must be one of [topLevelRoutes].
+ * @param launch what the overlay starts as, and the tab a link placed in one waits in. Only used the
+ *   first time the state is created; after that the saved stacks win.
+ * @param startRoute the top level route the app opens on, unless [launch] selects another. Must be
+ *   one of [topLevelRoutes].
  * @param topLevelRoutes the navigation bar's destinations, one back stack each.
  */
 @Composable
 fun rememberAppNavigationState(
-    launchStack: List<NavKey>,
+    launch: NavigationLaunch,
     startRoute: NavKey,
     topLevelRoutes: Set<NavKey>,
 ): AppNavigationState {
@@ -37,17 +39,26 @@ fun rememberAppNavigationState(
         startRoute, topLevelRoutes,
         serializer = MutableStateSerializer(NavKeySerializer()),
     ) {
-        mutableStateOf(startRoute)
+        mutableStateOf(launch.tab?.root ?: startRoute)
+    }
+    val waitingLinkTab = rememberSerializable(
+        startRoute, topLevelRoutes,
+        serializer = MutableStateSerializer(NavKeySerializer<NavKey>().nullable),
+    ) {
+        mutableStateOf<NavKey?>(null)
     }
 
-    val overlayStack = rememberNavBackStack(*launchStack.toTypedArray())
-    val backStacks = topLevelRoutes.associateWith { key -> rememberNavBackStack(key) }
+    val overlayStack = rememberNavBackStack(*launch.overlay.toTypedArray())
+    val backStacks = topLevelRoutes.associateWith { key ->
+        rememberNavBackStack(*launch.tabStack(key).toTypedArray())
+    }
 
     return remember(startRoute, topLevelRoutes) {
         AppNavigationState(
             overlayStack = overlayStack,
             topLevelRoute = topLevelRoute,
             backStacks = backStacks,
+            waitingLinkTab = waitingLinkTab,
         )
     }
 }
@@ -55,19 +66,24 @@ fun rememberAppNavigationState(
 /**
  * The app's navigation state, modified through [AppNavigator]. It holds two things:
  *
- * - The **overlay stack**: the unlock gate, first run, and a deep link's destination, which waits
- *   under the gate until it goes. While it holds anything it is all that shows.
+ * - The **overlay stack**: the unlock gate, first run, and a deep link placed on the overlay, which
+ *   waits under the gate until it goes. While it holds anything it is all that shows.
  * - One **back stack per top level route**, each keeping its own history. Only the selected one is
- *   shown, with nothing underneath it, so back out of its base leaves the app.
+ *   shown, with nothing underneath it, so back out of its base leaves the app. A link placed in a
+ *   tab is put on top of that tab's root.
  */
 class AppNavigationState(
     val overlayStack: NavBackStack<NavKey>,
     topLevelRoute: MutableState<NavKey>,
     val backStacks: Map<NavKey, NavBackStack<NavKey>>,
+    waitingLinkTab: MutableState<NavKey?>,
 ) {
 
     /** The selected navigation bar destination. */
     var topLevelRoute: NavKey by topLevelRoute
+
+    /** The tab holding a link the user has not seen yet, under the gate or first run. */
+    var waitingLinkTab: NavKey? by waitingLinkTab
 
     /** Whether the overlay owns the window, hiding the app proper underneath. */
     val isOverlaid: Boolean get() = overlayStack.isNotEmpty()
