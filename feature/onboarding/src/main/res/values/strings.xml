@@ -9,6 +9,8 @@
 
     <string name="welcome_title">Own your credentials, own your privacy.</string>
     <string name="welcome_subtitle">KeyGo encrypts everything locally. No servers, no cloud, no tracking. Just you and your data.</string>
+    <string name="welcome_server_invite_title">One more step to connect</string>
+    <string name="welcome_server_invite_subtitle">Complete your account setup to connect to this server.</string>
     <string name="welcome_totp_import_title">One more step to add your code</string>
     <string name="welcome_totp_import_subtitle">Complete your account setup to have this authenticator code added.</string>
 

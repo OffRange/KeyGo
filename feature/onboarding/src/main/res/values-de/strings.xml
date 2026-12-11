@@ -9,6 +9,8 @@
 
     <string name="welcome_title">Deine Zugangsdaten. Deine Privatsphäre.</string>
     <string name="welcome_subtitle">KeyGo verschlüsselt alles lokal. Keine Server, keine Cloud, kein Tracking. Nur du und deine Daten.</string>
+    <string name="welcome_server_invite_title">Nur noch ein Schritt zur Verbindung</string>
+    <string name="welcome_server_invite_subtitle">Schließ die Einrichtung ab, um dich mit diesem Server zu verbinden.</string>
     <string name="welcome_totp_import_title">Nur noch ein Schritt bis zu deinem Code</string>
     <string name="welcome_totp_import_subtitle">Schließ die Einrichtung ab, damit dieser Authenticator-Code hinzugefügt wird.</string>
 

@@ -17,6 +17,7 @@
     <string name="migrate_to_access_description">Damit deine Daten sicher und unversehrt bleiben, stellen wir deinen Zugang jetzt um. Dafür brauchst du einmal dein Hauptpasswort.</string>
 
     <string name="request_biometric_authentication_content_description">Biometrische Entsperrung starten</string>
+    <string name="pending_server_invite_subtitle">Entsperre deinen Tresor, um dich mit diesem Server zu verbinden.</string>
     <string name="pending_totp_import_subtitle">Entsperre deinen Tresor, um diesen Authenticator-Code hinzuzufügen.</string>
 
     <string name="importing_legacy_data">Deine Daten werden importiert</string>

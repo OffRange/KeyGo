@@ -48,6 +48,7 @@ internal fun WelcomeContent(state: OnboardingUiState.Welcome) {
 /** The welcome's title and description, worded after the link waiting under first run. */
 private fun welcomeText(pendingLink: PendingLink?): Pair<Int, Int> = when (pendingLink) {
     PendingLink.TotpImport -> R.string.welcome_totp_import_title to R.string.welcome_totp_import_subtitle
+    PendingLink.ServerInvite -> R.string.welcome_server_invite_title to R.string.welcome_server_invite_subtitle
     null -> R.string.welcome_title to R.string.welcome_subtitle
 }
 

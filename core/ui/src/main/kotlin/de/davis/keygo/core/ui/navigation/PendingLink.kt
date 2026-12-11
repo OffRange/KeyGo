@@ -9,4 +9,5 @@ import kotlinx.serialization.Serializable
 @Serializable
 enum class PendingLink {
     TotpImport,
+    ServerInvite,
 }

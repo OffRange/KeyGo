@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import de.davis.keygo.core.ui.navigation.PendingLink
+import de.davis.keygo.feature.account.presentation.InvalidInviteDialog
 import de.davis.keygo.feature.totp.presentation.component.TotpParseErrorDialog
 
 /** Reports a link that could not be read, in the words of the feature it was meant for. */
@@ -18,5 +19,7 @@ fun RejectedLinkDialog(
             modifier = Modifier.fillMaxWidth(),
             onDismissRequest = onDismiss,
         )
+
+        PendingLink.ServerInvite -> InvalidInviteDialog(onDismiss = onDismiss)
     }
 }
