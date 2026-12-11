@@ -36,13 +36,11 @@ import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import org.koin.core.annotation.InjectedParam
 import org.koin.core.annotation.KoinViewModel
 import kotlin.time.Duration.Companion.milliseconds
 
 @KoinViewModel
 internal class OnboardingViewModel(
-    @InjectedParam private val onboardingRoute: OnboardingRoute,
     private val biometricAvailabilityRepository: BiometricAvailabilityRepository,
     private val chromeAutofillRepository: ChromeAutofillRepository,
     private val autofillActivationStatus: AutofillActivationStatusUseCase,
@@ -148,7 +146,7 @@ internal class OnboardingViewModel(
     @OptIn(ExperimentalCoroutinesApi::class)
     val state = _step.flatMapLatest {
         when (it) {
-            OnboardingStep.Welcome -> flowOf(OnboardingUiState.Welcome(pendingLink = onboardingRoute.pending))
+            OnboardingStep.Welcome -> flowOf(OnboardingUiState.Welcome)
 
             OnboardingStep.SetMainPassword -> _mainPasswordState
             OnboardingStep.EnableBiometrics -> _enableBiometricsState
@@ -158,7 +156,7 @@ internal class OnboardingViewModel(
     }.stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5_000),
-        initialValue = OnboardingUiState.Welcome()
+        initialValue = OnboardingUiState.Welcome,
     )
 
     val stepProgress = combine(_step, stepsToSkip) { step, skip ->

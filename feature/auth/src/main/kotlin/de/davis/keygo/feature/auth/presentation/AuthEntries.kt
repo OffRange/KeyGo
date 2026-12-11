@@ -9,10 +9,7 @@ fun EntryProviderScope<NavKey>.authEntries(
     pendingLink: () -> PendingLink? = { null },
     onSuccess: () -> Unit,
 ) {
-    entry<AuthRoute>(
-        metadata = metadata,
-        clazzContentKey = { it.contentKey() },
-    ) { route ->
+    entry<AuthRoute>(metadata = metadata) { route ->
         AuthScreen(route = route, pendingLink = pendingLink(), onSuccess = onSuccess)
     }
 }

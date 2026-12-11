@@ -19,13 +19,12 @@ import de.davis.keygo.core.ui.navigation.PendingLink
 import de.davis.keygo.feature.onboarding.R
 import de.davis.keygo.feature.onboarding.presentation.component.LargeIconContainer
 import de.davis.keygo.feature.onboarding.presentation.component.OnboardingScaffold
-import de.davis.keygo.feature.onboarding.presentation.model.OnboardingUiState
 import de.davis.keygo.core.ui.R as CoreUiR
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-internal fun WelcomeContent(state: OnboardingUiState.Welcome) {
-    val (title, description) = welcomeText(state.pendingLink)
+internal fun WelcomeContent(pendingLink: PendingLink?) {
+    val (title, description) = welcomeText(pendingLink)
     OnboardingScaffold(
         iconContainer = {
             LargeIconContainer(
@@ -59,9 +58,7 @@ private fun WelcomeContentPreview() {
         Surface(modifier = Modifier.fillMaxSize()) {
             SharedTransitionLayout {
                 AnimatedVisibility(visible = true) {
-                    WelcomeContent(
-                        state = OnboardingUiState.Welcome()
-                    )
+                    WelcomeContent(pendingLink = null)
                 }
             }
         }

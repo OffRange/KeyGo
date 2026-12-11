@@ -66,21 +66,15 @@ import de.davis.keygo.feature.onboarding.presentation.model.AutofillSetupAction
 import de.davis.keygo.feature.onboarding.presentation.model.OnboardingStepProgress
 import de.davis.keygo.feature.onboarding.presentation.model.OnboardingUiState
 import org.koin.androidx.compose.koinViewModel
-import org.koin.core.parameter.parametersOf
 
 private const val TAG = "OnboardingScreen"
 private val OnboardingMaxWidth = 480.dp
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class, ExperimentalMaterial3Api::class)
 @Composable
-fun OnboardingScreen(route: OnboardingRoute, pendingLink: PendingLink?, onSuccess: () -> Unit) {
-    val viewModel = koinViewModel<OnboardingViewModel> { parametersOf(route) }
-    val viewModelState by viewModel.state.collectAsStateWithLifecycle()
-    // The waiting link can change while first run is up, so the welcome reads it from navigation.
-    val state = viewModelState.let {
-        if (it is OnboardingUiState.Welcome) it.copy(pendingLink = pendingLink)
-        else it
-    }
+fun OnboardingScreen(pendingLink: PendingLink?, onSuccess: () -> Unit) {
+    val viewModel = koinViewModel<OnboardingViewModel>()
+    val state by viewModel.state.collectAsStateWithLifecycle()
     val stepProgress by viewModel.stepProgress.collectAsStateWithLifecycle()
 
     val loading by viewModel.loading.collectAsStateWithLifecycle()
@@ -132,6 +126,7 @@ fun OnboardingScreen(route: OnboardingRoute, pendingLink: PendingLink?, onSucces
     )
     else OnboardingSteps(
         state = state,
+        pendingLink = pendingLink,
         stepProgress = stepProgress,
         loading = loading,
         onNextStep = viewModel::onNextStep,
@@ -145,6 +140,7 @@ fun OnboardingScreen(route: OnboardingRoute, pendingLink: PendingLink?, onSucces
 @Composable
 private fun OnboardingSteps(
     state: OnboardingUiState,
+    pendingLink: PendingLink?,
     stepProgress: OnboardingStepProgress,
     loading: Boolean,
     onNextStep: () -> Unit,
@@ -272,7 +268,7 @@ private fun OnboardingSteps(
                 modifier = Modifier.widthIn(max = OnboardingMaxWidth),
             ) { state ->
                 when (state) {
-                    is OnboardingUiState.Welcome -> WelcomeContent(state = state)
+                    OnboardingUiState.Welcome -> WelcomeContent(pendingLink = pendingLink)
 
                     is OnboardingUiState.SetMainPassword -> MainPasswordContent(state = state)
 
@@ -336,7 +332,8 @@ private fun OnboardingUiState.isOutlinedButtonCandidate() = this is OnboardingUi
 private fun OnboardingStepsPreview() {
     MaterialTheme {
         OnboardingSteps(
-            state = OnboardingUiState.Welcome(),
+            state = OnboardingUiState.Welcome,
+            pendingLink = null,
             stepProgress = OnboardingStepProgress(
                 currentIndex = 0,
                 totalSteps = 5,

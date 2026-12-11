@@ -96,7 +96,7 @@ class AppNavigator(val state: AppNavigationState) {
     fun launch(link: DeepLink?, hasAccess: Boolean, isSessionActive: Boolean) {
         if (link != null && isSessionActive) return place(link)
         state.pendingLink = link
-        state.overlayStack.add(if (hasAccess) AuthRoute() else OnboardingRoute())
+        state.overlayStack.add(if (hasAccess) AuthRoute() else OnboardingRoute)
     }
 
     /**

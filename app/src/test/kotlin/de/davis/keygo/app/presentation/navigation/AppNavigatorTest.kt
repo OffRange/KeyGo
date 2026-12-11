@@ -46,10 +46,10 @@ class AppNavigatorTest {
     @Test
     fun `the overlay owns the window until it is cleared`() {
         // Cleared with a first run overlay: a gate refuses clearOverlay and is popped by unlock.
-        val navigator = navigator(OnboardingRoute())
+        val navigator = navigator(OnboardingRoute)
 
         assertTrue(navigator.state.isOverlaid)
-        assertEquals(listOf(OnboardingRoute()), navigator.shown)
+        assertEquals(listOf(OnboardingRoute), navigator.shown)
 
         navigator.clearOverlay()
 
@@ -71,7 +71,7 @@ class AppNavigatorTest {
     fun `a link opened without an account waits under first run`() {
         val navigator = launched(TOTP_LINK, hasAccess = false)
 
-        assertEquals(listOf(OnboardingRoute()), navigator.state.overlayStack.toList())
+        assertEquals(listOf(OnboardingRoute), navigator.state.overlayStack.toList())
         assertEquals(TOTP_LINK, navigator.state.pendingLink)
     }
 
@@ -91,7 +91,7 @@ class AppNavigatorTest {
     @Test
     fun `a plain launch opens on the gate alone`() {
         assertEquals(listOf(AuthRoute()), launched(null, hasAccess = true).shown)
-        assertEquals(listOf(OnboardingRoute()), launched(null, hasAccess = false).shown)
+        assertEquals(listOf(OnboardingRoute), launched(null, hasAccess = false).shown)
     }
 
     @Test
@@ -167,7 +167,7 @@ class AppNavigatorTest {
     fun `first run holding back a link is displayed alone, so nothing peeks out under it`() {
         val navigator = launched(TOTP_LINK, hasAccess = false)
 
-        assertEquals(listOf(OnboardingRoute()), navigator.displayed)
+        assertEquals(listOf(OnboardingRoute), navigator.displayed)
     }
 
     @Test
@@ -179,7 +179,7 @@ class AppNavigatorTest {
 
         navigator.goBack()
 
-        assertEquals(listOf(OnboardingRoute()), navigator.shown)
+        assertEquals(listOf(OnboardingRoute), navigator.shown)
         assertEquals(TOTP_LINK, navigator.state.pendingLink)
     }
 
@@ -260,11 +260,11 @@ class AppNavigatorTest {
 
     @Test
     fun `a link arriving during first run waits for it`() {
-        val navigator = navigator(OnboardingRoute())
+        val navigator = navigator(OnboardingRoute)
 
         navigator.openDeepLink(TOTP_LINK, isSessionActive = false)
 
-        assertEquals(listOf(OnboardingRoute()), navigator.state.overlayStack.toList())
+        assertEquals(listOf(OnboardingRoute), navigator.state.overlayStack.toList())
         assertEquals(TOTP_LINK, navigator.state.pendingLink)
     }
 
@@ -335,7 +335,7 @@ class AppNavigatorTest {
     fun `an invite at launch without an account waits under first run`() {
         val navigator = launched(INVITE_LINK, hasAccess = false)
 
-        assertEquals(listOf(OnboardingRoute()), navigator.state.overlayStack.toList())
+        assertEquals(listOf(OnboardingRoute), navigator.state.overlayStack.toList())
         assertEquals(INVITE_LINK, navigator.state.pendingLink)
     }
 
@@ -366,7 +366,7 @@ class AppNavigatorTest {
     fun `first run keeps the invite waiting until it finishes`() {
         val navigator = launched(INVITE_LINK, hasAccess = false)
 
-        assertEquals(listOf(OnboardingRoute()), navigator.displayed)
+        assertEquals(listOf(OnboardingRoute), navigator.displayed)
 
         navigator.goBack()
         navigator.finishFirstRun()
@@ -457,11 +457,11 @@ class AppNavigatorTest {
 
     @Test
     fun `an invite arriving during first run waits for it`() {
-        val navigator = navigator(OnboardingRoute())
+        val navigator = navigator(OnboardingRoute)
 
         navigator.openDeepLink(INVITE_LINK, isSessionActive = false)
 
-        assertEquals(listOf(OnboardingRoute()), navigator.displayed)
+        assertEquals(listOf(OnboardingRoute), navigator.displayed)
         assertEquals(RouteDestination.Home, navigator.state.topLevelRoute)
         assertEquals(INVITE_LINK, navigator.state.pendingLink)
     }
@@ -810,11 +810,11 @@ class AppNavigatorTest {
 
     @Test
     fun `locking is refused while first run is showing`() {
-        val navigator = navigator(OnboardingRoute())
+        val navigator = navigator(OnboardingRoute)
 
         navigator.lock()
 
-        assertEquals(listOf(OnboardingRoute()), navigator.shown)
+        assertEquals(listOf(OnboardingRoute), navigator.shown)
     }
 
     @Test
@@ -985,7 +985,7 @@ class AppNavigatorTest {
     @Test
     fun `finishing first run hands the window to the app proper`() {
         // First run is not a gate, so unlock() would refuse it. It is cleared instead.
-        val navigator = navigator(OnboardingRoute())
+        val navigator = navigator(OnboardingRoute)
 
         navigator.finishFirstRun()
 

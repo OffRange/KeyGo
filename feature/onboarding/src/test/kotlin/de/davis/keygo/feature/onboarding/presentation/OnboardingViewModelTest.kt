@@ -15,7 +15,6 @@ import de.davis.keygo.core.item.domain.estimator.PasswordStrengthEstimator
 import de.davis.keygo.core.item.domain.model.PasswordScore
 import de.davis.keygo.core.security.FakeSession
 import de.davis.keygo.core.security.domain.model.CryptographicMode
-import de.davis.keygo.core.ui.navigation.PendingLink
 import de.davis.keygo.feature.autofill.domain.usecase.AutofillActivationStatusUseCase
 import de.davis.keygo.feature.onboarding.presentation.model.OnboardingUiState
 import kotlinx.coroutines.CompletableDeferred
@@ -66,8 +65,7 @@ class OnboardingViewModelTest {
     @AfterTest
     fun tearDown() = Dispatchers.resetMain()
 
-    private fun TestScope.viewModel(route: OnboardingRoute = OnboardingRoute()) = OnboardingViewModel(
-        onboardingRoute = route,
+    private fun TestScope.viewModel() = OnboardingViewModel(
         biometricAvailabilityRepository = biometricAvailability,
         chromeAutofillRepository = chromeAutofillRepository,
         autofillActivationStatus = AutofillActivationStatusUseCase(
@@ -113,15 +111,8 @@ class OnboardingViewModelTest {
     }
 
     @Test
-    fun `first run holding back an import welcomes with it`() = runTest(dispatcher) {
-        val vm = viewModel(OnboardingRoute(pending = PendingLink.TotpImport))
-
-        assertEquals(OnboardingUiState.Welcome(pendingLink = PendingLink.TotpImport), vm.state.value)
-    }
-
-    @Test
-    fun `a plain first run welcomes without an import`() = runTest(dispatcher) {
-        assertEquals(OnboardingUiState.Welcome(pendingLink = null), viewModel().state.value)
+    fun `first run opens on the welcome`() = runTest(dispatcher) {
+        assertEquals(OnboardingUiState.Welcome, viewModel().state.value)
     }
 
     @Test
