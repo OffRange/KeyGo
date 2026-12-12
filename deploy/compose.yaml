@@ -1,5 +1,9 @@
 name: KeyGo Backend Server
 
+# Only api and caddy are on this network, so the api can trust all of it. Change it here if it
+# overlaps with a network on your host.
+x-proxy-subnet: &proxy-subnet 172.30.0.0/24
+
 x-app: &app
   build:
     context: ../rust
@@ -7,6 +11,7 @@ x-app: &app
   environment:
     KEYGO_PUBLIC_URL: https://${DOMAIN:?Set DOMAIN in .env (copy .env.example)}
     KEYGO_ALLOW_SIGNUPS: ${KEYGO_ALLOW_SIGNUPS:-false}
+    KEYGO_TRUSTED_PROXIES: *proxy-subnet
     KEYGO_DATABASE_USERNAME: ${KEYGO_DATABASE_USER:-keygo}
     KEYGO_DATABASE_NAME: ${KEYGO_DATABASE_NAME:-keygo}
 
@@ -81,4 +86,7 @@ networks:
     internal: true
   proxy:
     internal: true
+    ipam:
+      config:
+        - subnet: *proxy-subnet
   web: { }

@@ -3,6 +3,7 @@ use crate::secrets::{DbPassword, Secret, SecretStore, TypedSecret};
 use anstream::println;
 use anstyle::{AnsiColor, Style};
 use clap::Args;
+use ipnet::IpNet;
 use secrecy::{ExposeSecret, SecretString};
 use std::fs;
 use std::os::unix::fs::PermissionsExt;
@@ -91,6 +92,7 @@ fn check_config(config: &DeploymentConfig) -> Section {
             check_environment(server.environment),
             check_public_url(&server.public_url, server.environment),
             check_signups(server.allow_signups, server.environment),
+            check_trusted_proxies(&server.trusted_proxies, server.environment),
             check_database(&config.database),
         ],
     }
@@ -144,6 +146,31 @@ fn check_signups(allow_signups: bool, environment: Environment) -> Check {
         (true, _) => Check::new(Status::Pass, label, "enabled"),
         (false, _) => Check::new(Status::Pass, label, "disabled"),
     }
+}
+
+fn check_trusted_proxies(proxies: &[IpNet], environment: Environment) -> Check {
+    let label = "trusted proxies";
+    if proxies.is_empty() {
+        return match environment {
+            Environment::Production => Check::new(
+                Status::Warn,
+                label,
+                "none, clients behind a reverse proxy all share its address",
+            ),
+            Environment::Development => Check::new(Status::Pass, label, "none"),
+        };
+    }
+
+    if let Some(everyone) = proxies.iter().find(|net| net.prefix_len() == 0) {
+        return Check::new(
+            Status::Warn,
+            label,
+            format!("{everyone} lets any client forge its address"),
+        );
+    }
+
+    let list: Vec<_> = proxies.iter().map(IpNet::to_string).collect();
+    Check::new(Status::Pass, label, list.join(", "))
 }
 
 fn check_database(db: &DatabaseConfig) -> Check {
@@ -418,6 +445,40 @@ mod tests {
             check_signups(false, Environment::Production).status,
             Status::Pass
         );
+    }
+
+    fn trusted_proxies(proxies: &[&str], environment: Environment) -> Check {
+        let proxies: Vec<_> = proxies.iter().map(|net| net.parse().unwrap()).collect();
+        check_trusted_proxies(&proxies, environment)
+    }
+
+    #[test]
+    fn trusted_proxies_are_listed() {
+        let check = trusted_proxies(&["10.0.0.1/32", "2001:db8::/32"], Environment::Production);
+
+        assert_eq!(check.status, Status::Pass);
+        assert_eq!(check.detail, "10.0.0.1/32, 2001:db8::/32");
+    }
+
+    #[test]
+    fn missing_trusted_proxies_warn_only_in_production() {
+        assert_eq!(
+            trusted_proxies(&[], Environment::Production).status,
+            Status::Warn
+        );
+        assert_eq!(
+            trusted_proxies(&[], Environment::Development).status,
+            Status::Pass
+        );
+    }
+
+    #[test]
+    fn trusting_every_address_warns() {
+        for everyone in ["0.0.0.0/0", "::/0"] {
+            let check = trusted_proxies(&["10.0.0.1/32", everyone], Environment::Development);
+
+            assert_eq!(check.status, Status::Warn, "{everyone}");
+        }
     }
 
     #[test]

@@ -1,4 +1,5 @@
 mod authenticated;
+mod client_ip;
 mod dpop;
 mod error;
 mod extract;
@@ -7,6 +8,7 @@ mod state;
 
 use axum::http::header::AsHeaderName;
 use axum::http::{HeaderMap, HeaderValue};
+pub use client_ip::TrustedProxies;
 pub use error::{ErrorCode, HttpError, NotFound, ServerError, ServerResult};
 pub use extract::Json;
 pub use state::AppState;
@@ -106,6 +108,7 @@ mod tests {
             step_up_states: StepUpStates::new(),
             dpop_verifier: Arc::new(DpopVerifier::new()),
             token_issuer: Arc::new(crate::testing::token_issuer()),
+            trusted_proxies: TrustedProxies::new(&[]),
         }
     }
 

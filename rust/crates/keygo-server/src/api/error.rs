@@ -1,5 +1,5 @@
 use crate::domain::{InvalidBlob, UsernameError};
-use axum::extract::rejection::JsonRejection;
+use axum::extract::rejection::{ExtensionRejection, JsonRejection};
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Response};
 use keygo_api::ApiError;
@@ -89,6 +89,12 @@ impl HttpError for NotFound {
 }
 
 impl HttpError for sqlx::Error {
+    fn code(&self) -> ErrorCode {
+        ErrorCode::Internal
+    }
+}
+
+impl HttpError for ExtensionRejection {
     fn code(&self) -> ErrorCode {
         ErrorCode::Internal
     }

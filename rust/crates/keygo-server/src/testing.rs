@@ -1,4 +1,4 @@
-use crate::api::{AppState, router};
+use crate::api::{AppState, TrustedProxies, router};
 use crate::cache::{LoginStates, StepUpStates};
 use crate::db::{devices, invites, sessions, users};
 use crate::domain::{
@@ -243,6 +243,7 @@ pub fn app_state(db: &PgPool, setup: &ServerSetup) -> AppState {
         step_up_states: StepUpStates::new(),
         dpop_verifier: Arc::new(DpopVerifier::new()),
         token_issuer: Arc::new(token_issuer()),
+        trusted_proxies: TrustedProxies::new(&[]),
     }
 }
 pub async fn post(db: &PgPool, setup: &ServerSetup, uri: &str, body: Value) -> (StatusCode, Value) {

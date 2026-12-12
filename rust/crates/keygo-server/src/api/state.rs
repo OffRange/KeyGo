@@ -1,3 +1,4 @@
+use crate::api::TrustedProxies;
 use crate::cache::{LoginStates, StepUpStates};
 use crate::config::DeploymentConfig;
 use crate::domain::TokenIssuer;
@@ -18,6 +19,7 @@ pub struct AppState {
     pub step_up_states: StepUpStates,
     pub dpop_verifier: Arc<DpopVerifier>,
     pub token_issuer: Arc<TokenIssuer>,
+    pub trusted_proxies: TrustedProxies,
 }
 
 impl AppState {
@@ -38,6 +40,7 @@ impl AppState {
             step_up_states: StepUpStates::new(),
             dpop_verifier: Arc::new(DpopVerifier::new()),
             token_issuer: Arc::new(TokenIssuer::new(secrets.access_token_key()?, issuer)),
+            trusted_proxies: TrustedProxies::new(&config.server.trusted_proxies),
         })
     }
 }
