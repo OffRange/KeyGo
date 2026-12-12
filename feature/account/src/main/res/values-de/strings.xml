@@ -71,6 +71,7 @@
     <string name="connect_server_open_signups">Offene Registrierung</string>
     <string name="connect_server_scan_invite">Hast du eine Einladung? Scannen</string>
 
+    <string name="invite_checking">Deine Einladung wird geprüft…</string>
     <string name="invite_scan_error_title">QR-Code nicht verwendbar</string>
     <string name="invite_scan_error_not_an_invite">Das ist keine KeyGo-Einladung. Scanne den Code, den du von der Person bekommen hast, die den Server betreibt.</string>
     <string name="invite_scan_error_invalid_server">Diese Einladung verweist auf eine Serveradresse, mit der sich KeyGo nicht verbinden kann. Bitte die Person, die den Server betreibt, um eine neue Einladung.</string>

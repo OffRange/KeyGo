@@ -13,6 +13,7 @@ import de.davis.keygo.core.sync.domain.repository.ServerLinkRepository
 import de.davis.keygo.core.sync.domain.repository.SyncRepository
 import de.davis.keygo.core.sync.domain.usecase.RegisterUseCase
 import de.davis.keygo.core.ui.text.clearSecret
+import de.davis.keygo.core.util.Result
 import de.davis.keygo.core.util.combine
 import de.davis.keygo.core.util.fold
 import de.davis.keygo.core.util.getOrNull
@@ -20,6 +21,7 @@ import de.davis.keygo.core.util.onFailure
 import de.davis.keygo.core.util.onSuccess
 import de.davis.keygo.feature.account.domain.model.InviteError
 import de.davis.keygo.feature.account.domain.model.ServerAddress
+import de.davis.keygo.feature.account.domain.model.ServerAddressError
 import de.davis.keygo.feature.account.domain.usecase.VerifyInviteLinksUseCase
 import de.davis.keygo.feature.account.presentation.ConnectServerRoute
 import de.davis.keygo.feature.account.presentation.setup.mapper.toFound
@@ -33,6 +35,7 @@ import de.davis.keygo.feature.account.presentation.setup.model.ConnectServerStep
 import de.davis.keygo.feature.account.presentation.setup.model.ConnectServerUiEvent
 import de.davis.keygo.feature.account.presentation.setup.model.ConnectServerUiState
 import de.davis.keygo.feature.account.presentation.setup.model.EnterDomainState
+import de.davis.keygo.feature.account.presentation.setup.model.InviteScan
 import de.davis.keygo.feature.account.presentation.setup.model.PasswordCheck
 import de.davis.keygo.feature.account.presentation.setup.model.ServerCheck
 import de.davis.keygo.feature.account.presentation.setup.model.SignInCheck
@@ -103,15 +106,21 @@ internal class ConnectServerViewModel(
         snapshotFlow { addressTextFieldState.text.toString() },
         _detectedScheme,
         ::address,
-    ).debounce(TYPING_PAUSE).distinctUntilChanged()
+    ).debounce(TYPING_PAUSE)
+
+    private val invited = Channel<CheckRequest>(Channel.CONFLATED)
 
     // --- Server address ---
     @OptIn(ExperimentalCoroutinesApi::class)
     private val _check = merge(
-        typed,
-        retries.map { currentAddress() }, // A retry skips the pause.
-    ).transformLatest { parsed ->
-        parsed.fold(
+        invited.receiveAsFlow(),
+        typed.map { CheckRequest(it, typed = true) },
+        retries.map { CheckRequest(currentAddress()) }, // A retry skips the pause.
+    ).distinctUntilChanged { last, next ->
+        next.typed && next.address == last.address
+    }.transformLatest { request ->
+        if (request.known != null) emit(request.known)
+        else request.address.fold(
             onSuccess = { address ->
                 emit(ServerCheck.Checking)
                 emit(check(address))
@@ -251,9 +260,7 @@ internal class ConnectServerViewModel(
             rejection,
             inviteRequiredBy,
         ),
-        scanInvite = inviteScan == InviteScan.Scanning || inviteScan == InviteScan.Verifying,
-        inviteScanError = (inviteScan as? InviteScan.Failed)?.error,
-        alreadyConnectedTo = (inviteScan as? InviteScan.AlreadyConnected)?.authority,
+        inviteScan = inviteScan,
     )
 
     private fun canContinue(
@@ -356,15 +363,14 @@ internal class ConnectServerViewModel(
     }
 
     private fun onCodesScanned(codes: List<String>) {
-        if (_inviteScan.value != InviteScan.Scanning) return
+        if (_inviteScan.value != InviteScan.Scanning || inviteVerification?.isActive == true) return
 
-        _inviteScan.update { InviteScan.Verifying }
         inviteVerification = viewModelScope.launch { applyInvite(codes, fromLink = false) }
     }
 
     /**
      * A link that was read but whose server did not answer is kept: unlike a scanned code, the user
-     * has nothing to scan again, so the address and code stay filled in for the inline retry.
+     * has nothing to scan again, so the address step opens filled in, with the failure and a retry.
      */
     private suspend fun applyInvite(codes: List<String>, fromLink: Boolean) {
         val link = serverLinkRepository.observeLink().first()
@@ -373,12 +379,20 @@ internal class ConnectServerViewModel(
             return
         }
 
-        verifyInvite(codes).onSuccess { invite ->
-            _inviteScan.update { InviteScan.Closed }
-            useInvite(invite)
+        verifyInvite(codes).onSuccess { verified ->
+            useInvite(
+                invite = verified.invite,
+                check = verified.server.toFound(verified.address),
+                step = ConnectServerStep.TrustServer,
+            )
         }.onFailure { error ->
-            val kept = (error as? InviteError.Unreachable)?.invite?.takeIf { fromLink }
-            _inviteScan.update { InviteScan.Failed(error, kept) }
+            if (fromLink && error is InviteError.Unreachable) {
+                useInvite(
+                    invite = error.invite,
+                    check = ServerCheck.Failed(error.error),
+                    step = ConnectServerStep.EnterDomain,
+                )
+            } else _inviteScan.update { InviteScan.Failed(error) }
         }
     }
 
@@ -390,17 +404,17 @@ internal class ConnectServerViewModel(
     private fun closeScan() {
         inviteVerification?.cancel()
         inviteVerification = null
-        val kept = (_inviteScan.value as? InviteScan.Failed)?.kept
         _inviteScan.update { InviteScan.Closed }
-        kept?.let { useInvite(it, step = ConnectServerStep.EnterDomain) }
     }
 
-    private fun useInvite(invite: InviteLink, step: ConnectServerStep = ConnectServerStep.TrustServer) {
+    private fun useInvite(invite: InviteLink, check: ServerCheck, step: ConnectServerStep) {
         val scheme = invite.serverUrl.substringBefore("://")
         _detectedScheme.update { "$scheme://" }
         addressTextFieldState.setTextAndPlaceCursorAtEnd(invite.serverUrl.substringAfter("://"))
         inviteTextFieldState.setTextAndPlaceCursorAtEnd(invite.code)
+        invited.trySend(CheckRequest(currentAddress(), known = check))
         _route.update { Route(step = step, fromInvite = true) }
+        _inviteScan.update { InviteScan.Closed }
     }
 
     private fun continueStep() = when (_route.value.step) {
@@ -522,17 +536,15 @@ internal class ConnectServerViewModel(
             onFailure = { ServerCheck.Failed(it) },
         )
 
-    private sealed interface InviteScan {
-        data object Closed : InviteScan
-        data object Scanning : InviteScan
-
-        data object Verifying : InviteScan
-
-        /** A link handed in by the route: checked like a scan, but the camera never opens. */
-        data object Applying : InviteScan
-        data class AlreadyConnected(val authority: String) : InviteScan
-        data class Failed(val error: InviteError, val kept: InviteLink? = null) : InviteScan
-    }
+    /**
+     * [known] is the answer verifying an invite already gave. A [typed] address is only checked if
+     * it differs from the last one requested.
+     */
+    private data class CheckRequest(
+        val address: Result<ServerAddress, ServerAddressError>,
+        val known: ServerCheck? = null,
+        val typed: Boolean = false,
+    )
 
     private sealed interface Rejection {
         data class Username(val username: String, val error: SyncError) : Rejection

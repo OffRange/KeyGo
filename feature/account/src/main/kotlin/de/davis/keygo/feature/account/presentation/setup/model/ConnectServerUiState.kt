@@ -3,7 +3,6 @@ package de.davis.keygo.feature.account.presentation.setup.model
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.runtime.Stable
 import de.davis.keygo.core.sync.domain.model.SyncError
-import de.davis.keygo.feature.account.domain.model.InviteError
 
 @Stable
 internal data class ConnectServerUiState(
@@ -16,9 +15,7 @@ internal data class ConnectServerUiState(
     val step: ConnectServerStep = ConnectServerStep.EnterDomain,
     val steps: List<ConnectServerStep> = stepsFor(choice = null),
     val canContinue: Boolean = false,
-    val scanInvite: Boolean = false,
-    val inviteScanError: InviteError? = null,
-    val alreadyConnectedTo: String? = null,
+    val inviteScan: InviteScan = InviteScan.Closed,
 )
 
 @Stable
