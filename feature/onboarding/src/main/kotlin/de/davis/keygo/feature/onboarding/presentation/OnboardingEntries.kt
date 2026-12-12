@@ -7,13 +7,13 @@ import kotlinx.serialization.Serializable
 
 fun EntryProviderScope<NavKey>.onboardingEntries(
     metadata: Map<String, Any> = emptyMap(),
+    pendingLink: () -> PendingLink?,
     onSuccess: () -> Unit,
 ) {
-    entry<OnboardingRoute>(metadata = metadata) { route ->
-        OnboardingScreen(route = route, onSuccess = onSuccess)
+    entry<OnboardingRoute>(metadata = metadata) {
+        OnboardingScreen(pendingLink = pendingLink(), onSuccess = onSuccess)
     }
 }
 
-/** [pending] names a deep link waiting under first run, so the welcome can mention it. */
 @Serializable
-data class OnboardingRoute(val pending: PendingLink? = null) : NavKey
+data object OnboardingRoute : NavKey

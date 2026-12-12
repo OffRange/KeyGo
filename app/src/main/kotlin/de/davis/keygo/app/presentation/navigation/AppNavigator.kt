@@ -1,5 +1,8 @@
 package de.davis.keygo.app.presentation.navigation
 
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSerializable
 import androidx.navigation3.runtime.NavBackStack
 import androidx.navigation3.runtime.NavKey
 import de.davis.keygo.core.presentation.model.RouteDestination
@@ -23,28 +26,28 @@ class AppNavigator(val state: AppNavigationState) {
     }
 
     fun navigate(route: NavKey) = whenUnlocked {
-        val isTopLevel = !state.isOverlaid && route in state.backStacks
-        if (isTopLevel) selectTopLevel(route)
+        val isTab = !state.isOverlaid && route in state.tabStacks
+        if (isTab) selectTab(route)
         else state.currentStack.add(route)
     }
 
     /**
-     * Selects the top level [route] for a request from outside the app, such as a notification.
+     * Selects the tab [route] for a request from outside the app, such as a notification.
      * Not gated: it only changes what sits under the overlay, so a gate stays up and the unlock
      * reveals [route].
      */
     fun selectBehindOverlay(route: NavKey) {
-        if (route in state.backStacks) state.topLevelRoute = route
+        if (route in state.tabStacks) state.selectedTab = route
     }
 
     /**
-     * Switches to the top level [route], keeping whatever history it had. Picking the destination
+     * Switches to [tab], keeping whatever history it had. Picking the destination
      * already showing is what clears it, popping back to its base. Nothing sits underneath a base,
      * so back from there closes the app.
      */
-    private fun selectTopLevel(route: NavKey) {
-        if (route == state.topLevelRoute) state.backStacks.getValue(route).popToBase()
-        else state.topLevelRoute = route
+    private fun selectTab(tab: NavKey) {
+        if (tab == state.selectedTab) state.tabStacks.getValue(tab).popToBase()
+        else state.selectedTab = tab
     }
 
     /**
@@ -72,46 +75,68 @@ class AppNavigator(val state: AppNavigationState) {
     }
 
     /**
-     * Lifts the gate, revealing whatever waited under it: a deep link's destination, or, with
-     * nothing on the overlay any more, the app proper. Only gates reach here; first run is taken
-     * down with [finishFirstRun].
+     * Lifts the gate, revealing what is under it or, when a link is waiting, placing that link.
+     * Only gates reach here; first run is taken down with [finishFirstRun].
      */
     fun unlock() {
         if (!state.isGated) return
         state.overlayStack.removeLastOrNull()
+        takePendingLink()
     }
 
-    /**
-     * Opens a link that arrived while the app was already running. Under a live session it opens
-     * directly: the user already unlocked, and the auto-lock setting decides how long that holds.
-     * Otherwise it has to pass the gate: a gate or first run already up gets the destination slid
-     * in under it, anything else gets a fresh gate pushed over the destination. Deliberately not
-     * gated itself - it never puts anything above a gate.
-     *
-     * The newest link replaces an earlier one rather than queueing behind it. Below the gate or
-     * first run, the overlay only ever holds a link's flow, so that flow is what gives way; the
-     * tabs underneath are not touched.
-     */
-    fun openDeepLink(link: DeepLink, isSessionActive: Boolean) {
-        val overlay = state.overlayStack
-        if (state.isCovered) {
-            overlay.subList(0, overlay.lastIndex).clear()
-            overlay.add(0, link.destination)
-            return
-        }
-
-        overlay.clear()
-        overlay.add(link.destination)
-        if (!isSessionActive) overlay.add(AuthRoute(pending = link.pending))
-    }
-
-    /**
-     * Takes first run down the same way: only first run itself goes, so a deep link's destination
-     * that waited under it is what shows next.
-     */
+    /** Takes first run down the same way, placing a link that waited for it. */
     fun finishFirstRun() {
         if (state.overlayStack.lastOrNull() !is OnboardingRoute) return
         state.overlayStack.removeLastOrNull()
+        takePendingLink()
+    }
+
+    /**
+     * Starts a freshly created navigation. A plain launch opens on the gate, or on first run without
+     * an account, even under a live session. A [link] under a live session opens directly;
+     * otherwise it waits for the gate or first run.
+     */
+    fun launch(link: DeepLink?, hasAccess: Boolean, isSessionActive: Boolean) {
+        if (link != null && isSessionActive) return place(link)
+        state.pendingLink = link
+        state.overlayStack.add(if (hasAccess) AuthRoute() else OnboardingRoute)
+    }
+
+    /**
+     * Opens a link that arrived while the app was running. Under a live session with nothing
+     * covering the app it is placed straight away: the user already unlocked, and the auto-lock
+     * setting decides how long that holds. Otherwise it waits in [AppNavigationState.pendingLink]
+     * behind the gate or first run, pushing a fresh gate if neither is up. The newest link replaces
+     * one already waiting. Deliberately not gated itself - it never puts anything above a gate.
+     */
+    fun openDeepLink(link: DeepLink, isSessionActive: Boolean) {
+        if (state.isCovered || !isSessionActive) {
+            state.pendingLink = link
+            lock()
+        } else place(link)
+    }
+
+    private fun takePendingLink() {
+        val link = state.pendingLink ?: return
+        state.pendingLink = null
+        place(link)
+    }
+
+    /**
+     * The one place that knows where a link goes: on the overlay, replacing whatever flow is there,
+     * or on top of its tab's root, replacing what that tab held, with the tab selected.
+     */
+    private fun place(link: DeepLink) {
+        state.overlayStack.clear()
+        val root = link.pending.tabRoot()
+        if (root == null) state.overlayStack.addAll(link.backStack)
+        else {
+            state.tabStacks.getValue(root).run {
+                popToBase()
+                addAll(link.backStack)
+            }
+            state.selectedTab = root
+        }
     }
 
     /**
@@ -145,7 +170,7 @@ class AppNavigator(val state: AppNavigationState) {
      * waiting full screen behind the unlock.
      */
     fun dropAutoSelectedDetail() {
-        val stack = state.backStacks.getValue(state.topLevelRoute)
+        val stack = state.tabStacks.getValue(state.selectedTab)
         if (stack.lastOrNull() is RouteDestination.ViewItem) stack.removeLastOrNull()
     }
 
@@ -162,4 +187,29 @@ class AppNavigator(val state: AppNavigationState) {
 
 private fun NavBackStack<NavKey>.popToBase() {
     while (size > 1) removeLastOrNull()
+}
+
+/**
+ * Creates the app's navigator. Its state survives configuration changes and process death, and only
+ * a freshly created one is launched, so [launchLink] is never opened a second time.
+ *
+ * @param startTab the tab the app opens on. Must be one of [tabs].
+ * @param tabs the navigation bar's destinations, one back stack each.
+ */
+@Composable
+fun rememberAppNavigator(
+    startTab: NavKey,
+    tabs: Set<NavKey>,
+    launchLink: DeepLink?,
+    hasAccess: Boolean,
+    isSessionActive: Boolean,
+): AppNavigator {
+    val state = rememberSerializable(serializer = AppNavigationState.Serializer) {
+        AppNavigationState(
+            overlayStack = NavBackStack(),
+            selectedTab = startTab,
+            tabStacks = tabs.associateWith { NavBackStack<NavKey>(it) },
+        ).also { AppNavigator(it).launch(launchLink, hasAccess, isSessionActive) }
+    }
+    return remember(state) { AppNavigator(state) }
 }

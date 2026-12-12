@@ -38,4 +38,4 @@ enum class AppDestinations(
     }
 }
 
-val TopLevelRoutes: Set<NavKey> = AppDestinations.entries.mapTo(LinkedHashSet()) { it.route }
+val Tabs: Set<NavKey> = AppDestinations.entries.mapTo(LinkedHashSet()) { it.route }

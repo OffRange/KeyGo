@@ -25,4 +25,5 @@ dependencies {
     testImplementation(testFixtures(projects.core.util))
     testImplementation(testFixtures(projects.core.rust))
     testImplementation(testFixtures(projects.core.sync))
+    testImplementation(libs.robolectric)
 }

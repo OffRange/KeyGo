@@ -5,7 +5,10 @@ import de.davis.keygo.core.sync.domain.model.NetworkFailure
 import de.davis.keygo.core.sync.domain.model.ServerInfo
 import de.davis.keygo.core.sync.domain.model.SyncError
 import de.davis.keygo.core.util.Result
+import de.davis.keygo.core.util.getOrNull
 import de.davis.keygo.feature.account.domain.model.InviteError
+import de.davis.keygo.feature.account.domain.model.ServerAddress
+import de.davis.keygo.feature.account.domain.model.VerifiedInvite
 import de.davis.keygo.rust.FakeInviteLinkParser
 import de.davis.keygo.rust.invite.InviteLinkError
 import de.davisalessandro.keygo.rust.InviteLink
@@ -27,27 +30,31 @@ class VerifyInviteLinksUseCaseTest {
         )
         errors = mapOf(BAD_CODE_LINK to InviteLinkException.InvalidCode())
     }
+    private val server = ServerInfo(
+        version = "0.4.0",
+        publicUrl = "https://vault.example.org",
+        allowSignups = false,
+    )
     private val repository = FakeSyncRepository().apply {
-        checkServerResult = Result.Success(
-            ServerInfo(
-                version = "0.4.0",
-                publicUrl = "https://vault.example.org",
-                allowSignups = false
-            ),
-        )
+        checkServerResult = Result.Success(server)
     }
+    private val verified = VerifiedInvite(
+        invite = invite,
+        address = checkNotNull(ServerAddress.parse(invite.serverUrl).getOrNull()),
+        server = server,
+    )
     private val verifyInvite = VerifyInviteLinksUseCase(parser, repository)
 
     @Test
     fun an_invite_to_a_reachable_server_is_accepted() = runTest {
-        assertEquals(Result.Success(invite), verifyInvite(listOf(INVITE_LINK)))
+        assertEquals(Result.Success(verified), verifyInvite(listOf(INVITE_LINK)))
         assertEquals(listOf("https://vault.example.org"), repository.checkedServers)
     }
 
     @Test
     fun the_invite_is_picked_out_of_several_codes() = runTest {
         assertEquals(
-            Result.Success(invite),
+            Result.Success(verified),
             verifyInvite(listOf("otpauth://totp/x?secret=A", INVITE_LINK)),
         )
     }
@@ -85,7 +92,7 @@ class VerifyInviteLinksUseCaseTest {
         repository.checkServerResult = Result.Failure(failure)
 
         assertEquals(
-            Result.Failure(InviteError.Unreachable(failure)),
+            Result.Failure(InviteError.Unreachable(failure, invite)),
             verifyInvite(listOf(INVITE_LINK)),
         )
     }

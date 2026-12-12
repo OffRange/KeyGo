@@ -44,7 +44,7 @@ import de.davis.keygo.core.ui.composition.NavigationBarCollapseState
 @Composable
 fun KeyGoNavigationWrapper(
     selectedRoute: NavKey?,
-    navigateToTopLevelDestination: (NavKey) -> Unit,
+    navigateToTab: (NavKey) -> Unit,
     onButtonClicked: () -> Unit,
     onItemSelected: (VaultItemType) -> Unit,
     showChrome: Boolean = true,
@@ -87,7 +87,7 @@ fun KeyGoNavigationWrapper(
                         navigationSuiteType = navigationSuiteType,
                         selectedRoute = selectedRoute,
                         needsAttentionCount = needsAttentionCount,
-                        onDestinationSelected = navigateToTopLevelDestination,
+                        onDestinationSelected = navigateToTab,
                     )
                 }
                 else KeyGoNavigationRail(
@@ -96,7 +96,7 @@ fun KeyGoNavigationWrapper(
                     visible = showChrome,
                     selectedRoute = selectedRoute,
                     needsAttentionCount = needsAttentionCount,
-                    onDestinationSelected = navigateToTopLevelDestination,
+                    onDestinationSelected = navigateToTab,
                     onCreateClicked = onButtonClicked,
                 )
             },
@@ -193,7 +193,7 @@ private fun KeyGoNavigationWrapperPreview() {
     MaterialTheme {
         KeyGoNavigationWrapper(
             selectedRoute = AppDestinations.entries.first().route,
-            navigateToTopLevelDestination = {},
+            navigateToTab = {},
             onButtonClicked = {},
             onItemSelected = {},
             needsAttentionCount = 3,

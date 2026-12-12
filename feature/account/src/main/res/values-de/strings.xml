@@ -71,11 +71,17 @@
     <string name="connect_server_open_signups">Offene Registrierung</string>
     <string name="connect_server_scan_invite">Hast du eine Einladung? Scannen</string>
 
+    <string name="invite_checking">Deine Einladung wird geprüft…</string>
     <string name="invite_scan_error_title">QR-Code nicht verwendbar</string>
     <string name="invite_scan_error_not_an_invite">Das ist keine KeyGo-Einladung. Scanne den Code, den du von der Person bekommen hast, die den Server betreibt.</string>
     <string name="invite_scan_error_invalid_server">Diese Einladung verweist auf eine Serveradresse, mit der sich KeyGo nicht verbinden kann. Bitte die Person, die den Server betreibt, um eine neue Einladung.</string>
     <string name="invite_scan_error_invalid_code">Der Einladungscode in diesem QR-Code ist ungültig. Bitte die Person, die den Server betreibt, um eine neue Einladung.</string>
+    <string name="invite_link_error_title">Einladungslink nicht verwendbar</string>
+    <string name="invite_link_error_incomplete">Dieser Einladungslink ist unvollständig. Bitte die Person, die den Server betreibt, um eine neue Einladung.</string>
+    <string name="invite_link_error_invalid_code">Der Code in diesem Einladungslink ist ungültig. Bitte die Person, die den Server betreibt, um eine neue Einladung.</string>
     <string name="invite_scan_error_dismiss">OK</string>
+    <string name="invite_already_connected_title">Bereits verbunden</string>
+    <string name="invite_already_connected_text">Du bist bereits mit %1$s verbunden. Melde dich zuerst dort ab, um diese Einladung zu verwenden.</string>
     <string name="invite_scan_error_unreachable_title">Server nicht erreichbar</string>
     <string name="invite_scan_error_unreachable">KeyGo konnte sich nicht mit dem Server aus dieser Einladung verbinden. %1$s</string>
 

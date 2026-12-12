@@ -44,6 +44,7 @@ import kotlinx.coroutines.test.setMain
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.ConscryptMode
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
@@ -66,6 +67,9 @@ import kotlin.test.assertTrue
  */
 @RunWith(RobolectricTestRunner::class) // Robolectric for android.util.Log alone.
 @Config(sdk = [34])
+// Robolectric would otherwise install Conscrypt for the whole JVM and break the real-JCE fakes
+// the biometric enrollment runs on.
+@ConscryptMode(ConscryptMode.Mode.OFF)
 @OptIn(ExperimentalCoroutinesApi::class)
 class AuthViewModelTest {
 

@@ -7,11 +7,22 @@ import androidx.navigation3.runtime.deeplink.invoke
 import de.davis.keygo.core.ui.navigation.LinkMatch
 import de.davis.keygo.core.ui.navigation.LinkMatcher
 import de.davis.keygo.core.ui.navigation.PendingLink
-import de.davis.keygo.feature.auth.presentation.AuthRoute
-import de.davis.keygo.feature.onboarding.presentation.OnboardingRoute
+import de.davis.keygo.feature.settings.presentation.SettingsRoute
 
-/** A readable link the app was opened with: where it leads, and what the gate in front of it says. */
-data class DeepLink(val destination: NavKey, val pending: PendingLink)
+/**
+ * A readable link the app was opened with: the path it leads down, bottom first, and what the gate
+ * in front of it says.
+ */
+data class DeepLink(val backStack: List<NavKey>, val pending: PendingLink)
+
+/**
+ * The tab whose root a link's back stack is put on top of, so back walks up to the tab itself; null
+ * for a link that stands on its own on the overlay and is left when it ends.
+ */
+fun PendingLink.tabRoot(): NavKey? = when (this) {
+    PendingLink.TotpImport -> null
+    PendingLink.ServerInvite -> SettingsRoute
+}
 
 /**
  * The request an [Intent] carries, or null for one with nothing to match: a plain launch has no
@@ -21,21 +32,14 @@ fun Intent.toDeepLinkRequest(): DeepLinkRequest? =
     if (data == null && extras == null) null
     else DeepLinkRequest(this)
 
+/**
+ * The link an Activity was started with. None when Recents started it: Android hands back the
+ * intent that first created the task, and the link in it was already followed.
+ */
+fun Intent.toLaunchLinkRequest(): DeepLinkRequest? =
+    if ((flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) != 0) null
+    else toDeepLinkRequest()
+
 /** Asks every feature's matcher in turn, first match wins. */
 fun List<LinkMatcher>.match(request: DeepLinkRequest): LinkMatch? =
     firstNotNullOfOrNull { matcher -> matcher.match(request) }
-
-/**
- * The overlay the app opens on. A link opened under a live session goes straight to its
- * destination: the user already unlocked, and the auto-lock setting is what decides how long that
- * holds. Otherwise the gate sits on top, with the link's destination waiting under it, revealed
- * only by the gate going and never by back.
- */
-fun launchStack(link: DeepLink?, hasAccess: Boolean, isSessionActive: Boolean): List<NavKey> {
-    if (link != null && isSessionActive) return listOf(link.destination)
-
-    val gate = if (hasAccess) AuthRoute(pending = link?.pending)
-    else OnboardingRoute(pending = link?.pending)
-
-    return listOfNotNull(link?.destination, gate)
-}

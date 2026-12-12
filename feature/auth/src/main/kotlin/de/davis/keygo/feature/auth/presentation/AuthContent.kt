@@ -450,4 +450,5 @@ private fun AuthContentPreview(@PreviewParameter(AuthStateProvider::class) state
 @StringRes
 private fun PendingLink.subtitle(): Int = when (this) {
     PendingLink.TotpImport -> R.string.pending_totp_import_subtitle
+    PendingLink.ServerInvite -> R.string.pending_server_invite_subtitle
 }

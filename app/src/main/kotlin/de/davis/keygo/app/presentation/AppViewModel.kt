@@ -9,6 +9,7 @@ import de.davis.keygo.app.presentation.navigation.match
 import de.davis.keygo.core.identity.domain.repository.AccountRepository
 import de.davis.keygo.core.security.domain.Session
 import de.davis.keygo.core.ui.navigation.LinkMatcher
+import de.davis.keygo.core.ui.navigation.LinkRejection
 import de.davis.keygo.core.ui.navigation.PendingLink
 import de.davis.keygo.feature.password_health.domain.PasswordHealthAttention
 import de.davis.keygo.legacy_migration.domain.usecase.HasMainPasswordUseCase
@@ -39,15 +40,18 @@ internal class AppViewModel(
 
     val needsAttentionCount: StateFlow<Int> = passwordHealthAttention.needsAttention
 
-    private val _requestedTopLevelRoute = MutableStateFlow<NavKey?>(null)
-    val requestedTopLevelRoute = _requestedTopLevelRoute.asStateFlow()
+    private val _requestedTab = MutableStateFlow<NavKey?>(null)
+    val requestedTab = _requestedTab.asStateFlow()
 
     private val _incomingDeepLink = MutableStateFlow<DeepLink?>(null)
 
     /** A link that arrived while the app was running, until the navigation has taken it. */
     val incomingDeepLink = _incomingDeepLink.asStateFlow()
 
-    /** The readable link this Activity was started with, which its launch stack opens. */
+    /**
+     * The readable link this Activity was started with, which its launch navigation opens. Set
+     * before the first composition and read once, so it is not observable.
+     */
     var launchLink: DeepLink? = null
         private set
     private var isLaunchLinkChecked = false
@@ -65,11 +69,11 @@ internal class AppViewModel(
 
     fun onIntentAction(action: String?) {
         AppDestinations.fromIntentAction(action)
-            ?.let { dest -> _requestedTopLevelRoute.update { dest.route } }
+            ?.let { dest -> _requestedTab.update { dest.route } }
     }
 
-    fun onTopLevelRouteRequestHandled() {
-        _requestedTopLevelRoute.value = null
+    fun onTabRequestHandled() {
+        _requestedTab.value = null
     }
 
     /**
@@ -97,8 +101,8 @@ internal class AppViewModel(
         onAccepted: (DeepLink) -> Unit,
     ) {
         val match = request?.let(linkMatchers::match) ?: return
-        if (match.isReadable) onAccepted(DeepLink(match.key, match.kind))
-        else _rejectedLink.value = RejectedLink(match.kind, closesApp)
+        if (match.isReadable) onAccepted(DeepLink(match.backStack, match.kind))
+        else _rejectedLink.value = RejectedLink(match.kind, closesApp, match.rejection)
     }
 
     fun onRejectedLinkDismissed() {
@@ -114,4 +118,8 @@ internal class AppViewModel(
  * A link that could not be read. [closesApp] when the Activity was started only to take it: there
  * is nothing else to show, so dismissing the report hands back to the app that sent it.
  */
-internal data class RejectedLink(val pending: PendingLink, val closesApp: Boolean)
+internal data class RejectedLink(
+    val pending: PendingLink,
+    val closesApp: Boolean,
+    val rejection: LinkRejection?,
+)

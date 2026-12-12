@@ -28,10 +28,10 @@ import de.davis.keygo.app.presentation.navigation.AppNavigator
 import de.davis.keygo.app.presentation.navigation.DeepLink
 import de.davis.keygo.app.presentation.navigation.RejectedLinkDialog
 import de.davis.keygo.app.presentation.navigation.keyGoEntryProvider
-import de.davis.keygo.app.presentation.navigation.launchStack
-import de.davis.keygo.app.presentation.navigation.rememberAppNavigationState
+import de.davis.keygo.app.presentation.navigation.rememberAppNavigator
 import de.davis.keygo.app.presentation.navigation.resolveAppShell
 import de.davis.keygo.app.presentation.navigation.toDeepLinkRequest
+import de.davis.keygo.app.presentation.navigation.toLaunchLinkRequest
 import de.davis.keygo.core.presentation.model.RouteDestination
 import de.davis.keygo.core.sync.domain.stepup.StepUpPrompter
 import de.davis.keygo.core.ui.composition.LocalIsInSinglePaneMode
@@ -55,7 +55,7 @@ class MainActivity : FragmentActivity() {
 
         // A recreated Activity already restored the tab the request selected.
         if (savedInstanceState == null) viewModel.onIntentAction(intent.action)
-        viewModel.onLaunchLink(intent.toDeepLinkRequest())
+        viewModel.onLaunchLink(intent.toLaunchLinkRequest())
 
         splashScreen.setKeepOnScreenCondition {
             viewModel.isReturningUser.value == null
@@ -67,11 +67,9 @@ class MainActivity : FragmentActivity() {
             val hasAccess = viewModel.isReturningUser.collectAsState().value ?: return@setContent
             val isSessionActive by viewModel.isSessionActive.collectAsState()
             val needsAttentionCount by viewModel.needsAttentionCount.collectAsState()
-            val requestedTopLevelRoute by viewModel.requestedTopLevelRoute.collectAsState()
+            val requestedTab by viewModel.requestedTab.collectAsState()
             val incomingDeepLink by viewModel.incomingDeepLink.collectAsState()
             val rejectedLink by viewModel.rejectedLink.collectAsState()
-            // Only read when the navigation state is first created; after that the saved stack wins.
-            val launchStack = remember { launchStack(viewModel.launchLink, hasAccess, isSessionActive) }
 
             KeyGoTheme {
                 val snackbarManager = koinInject<SnackbarManager>()
@@ -80,11 +78,12 @@ class MainActivity : FragmentActivity() {
                 ) {
                     // Started only to take a link that cannot be read: no gate, just the report.
                     if (rejectedLink?.closesApp != true) App(
-                        launchStack = launchStack,
+                        launchLink = viewModel.launchLink,
+                        hasAccess = hasAccess,
                         isSessionActive = isSessionActive,
                         needsAttentionCount = needsAttentionCount,
-                        requestedTopLevelRoute = requestedTopLevelRoute,
-                        onTopLevelRouteRequestHandled = viewModel::onTopLevelRouteRequestHandled,
+                        requestedTab = requestedTab,
+                        onTabRequestHandled = viewModel::onTabRequestHandled,
                         incomingDeepLink = incomingDeepLink,
                         onDeepLinkHandled = viewModel::onDeepLinkHandled,
                     )
@@ -92,6 +91,7 @@ class MainActivity : FragmentActivity() {
                     rejectedLink?.let { rejected ->
                         RejectedLinkDialog(
                             pending = rejected.pending,
+                            rejection = rejected.rejection,
                             onDismiss = {
                                 if (rejected.closesApp) finish()
                                 else viewModel.onRejectedLinkDismissed()
@@ -113,28 +113,30 @@ class MainActivity : FragmentActivity() {
 @OptIn(ExperimentalMaterial3AdaptiveApi::class)
 @Composable
 private fun App(
-    launchStack: List<NavKey>,
+    launchLink: DeepLink?,
+    hasAccess: Boolean,
     isSessionActive: Boolean,
     needsAttentionCount: Int,
-    requestedTopLevelRoute: NavKey?,
-    onTopLevelRouteRequestHandled: () -> Unit,
+    requestedTab: NavKey?,
+    onTabRequestHandled: () -> Unit,
     incomingDeepLink: DeepLink?,
     onDeepLinkHandled: () -> Unit,
 ) {
-    val navigationState = rememberAppNavigationState(
-        launchStack = launchStack,
-        startRoute = RouteDestination.Home,
-        topLevelRoutes = TopLevelRoutes,
+    val navigator = rememberAppNavigator(
+        startTab = RouteDestination.Home,
+        tabs = Tabs,
+        launchLink = launchLink,
+        hasAccess = hasAccess,
+        isSessionActive = isSessionActive,
     )
-    val navigator = remember(navigationState) { AppNavigator(navigationState) }
 
     LockAppWhenSessionEnds(isSessionActive, navigator)
     AbandonStepUpWhenSessionEnds(isSessionActive)
 
-    LaunchedEffect(requestedTopLevelRoute) {
-        if (requestedTopLevelRoute == null) return@LaunchedEffect
-        navigator.selectBehindOverlay(requestedTopLevelRoute)
-        onTopLevelRouteRequestHandled()
+    LaunchedEffect(requestedTab) {
+        if (requestedTab == null) return@LaunchedEffect
+        navigator.selectBehindOverlay(requestedTab)
+        onTabRequestHandled()
     }
 
     LaunchedEffect(incomingDeepLink) {
@@ -151,7 +153,7 @@ private fun App(
 
     DropAutoSelectedDetailWhenListLeaves(listPaneVisible, navigator)
 
-    val entries = navigationState.toDecoratedEntries(keyGoEntryProvider(navigator))
+    val entries = navigator.state.toDecoratedEntries(keyGoEntryProvider(navigator))
     val shell = entries.resolveAppShell(listPaneVisible)
 
     val listDetailStrategy = rememberListDetailSceneStrategy<NavKey>(directive = directive)
@@ -166,8 +168,8 @@ private fun App(
 
     CompositionLocalProvider(LocalIsInSinglePaneMode provides !listPaneVisible) {
         KeyGoNavigationWrapper(
-            selectedRoute = navigationState.topLevelRoute,
-            navigateToTopLevelDestination = { navigator.navigate(it) },
+            selectedRoute = navigator.state.selectedTab,
+            navigateToTab = { navigator.navigate(it) },
             onButtonClicked = { navigator.navigate(RouteDestination.SelectItemType) },
             onItemSelected = { type -> navigator.showDetail(RouteDestination.CreateItem(type)) },
             showChrome = shell.showNavigation,

@@ -14,7 +14,17 @@ object AccountRoute : NavKey
 object ChangePasswordRoute : NavKey
 
 @Serializable
-data class ConnectServerRoute(val scanInvite: Boolean = false) : NavKey
+data class ConnectServerRoute(
+    val scanInvite: Boolean = false,
+    val invite: String? = null,
+) : NavKey {
+    override fun toString() =
+        "ConnectServerRoute(scanInvite=$scanInvite, invite=${if (invite == null) "null" else "<redacted>"})"
+
+    // Navigation derives its default key from toString(), which hides the invite, so two
+    // different invites would share a ViewModel. A hash tells them apart without the code.
+    internal fun contentKey(): Any = "ConnectServerRoute:$scanInvite:${invite?.hashCode()}"
+}
 
 @Serializable
 object DevicesRoute : NavKey
@@ -39,7 +49,10 @@ fun EntryProviderScope<NavKey>.accountEntries(
         ChangePasswordScreen(onUp = navigateUp)
     }
 
-    entry<ConnectServerRoute>(metadata = metadata) { route ->
+    entry<ConnectServerRoute>(
+        metadata = metadata,
+        clazzContentKey = { it.contentKey() },
+    ) { route ->
         ConnectServerScreen(route = route, navigateUp = navigateUp)
     }
 
