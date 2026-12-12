@@ -67,7 +67,7 @@ class MainActivity : FragmentActivity() {
             val hasAccess = viewModel.isReturningUser.collectAsState().value ?: return@setContent
             val isSessionActive by viewModel.isSessionActive.collectAsState()
             val needsAttentionCount by viewModel.needsAttentionCount.collectAsState()
-            val requestedTopLevelRoute by viewModel.requestedTopLevelRoute.collectAsState()
+            val requestedTab by viewModel.requestedTab.collectAsState()
             val incomingDeepLink by viewModel.incomingDeepLink.collectAsState()
             val rejectedLink by viewModel.rejectedLink.collectAsState()
 
@@ -82,8 +82,8 @@ class MainActivity : FragmentActivity() {
                         hasAccess = hasAccess,
                         isSessionActive = isSessionActive,
                         needsAttentionCount = needsAttentionCount,
-                        requestedTopLevelRoute = requestedTopLevelRoute,
-                        onTopLevelRouteRequestHandled = viewModel::onTopLevelRouteRequestHandled,
+                        requestedTab = requestedTab,
+                        onTabRequestHandled = viewModel::onTabRequestHandled,
                         incomingDeepLink = incomingDeepLink,
                         onDeepLinkHandled = viewModel::onDeepLinkHandled,
                     )
@@ -117,8 +117,8 @@ private fun App(
     hasAccess: Boolean,
     isSessionActive: Boolean,
     needsAttentionCount: Int,
-    requestedTopLevelRoute: NavKey?,
-    onTopLevelRouteRequestHandled: () -> Unit,
+    requestedTab: NavKey?,
+    onTabRequestHandled: () -> Unit,
     incomingDeepLink: DeepLink?,
     onDeepLinkHandled: () -> Unit,
 ) {
@@ -133,10 +133,10 @@ private fun App(
     LockAppWhenSessionEnds(isSessionActive, navigator)
     AbandonStepUpWhenSessionEnds(isSessionActive)
 
-    LaunchedEffect(requestedTopLevelRoute) {
-        if (requestedTopLevelRoute == null) return@LaunchedEffect
-        navigator.selectBehindOverlay(requestedTopLevelRoute)
-        onTopLevelRouteRequestHandled()
+    LaunchedEffect(requestedTab) {
+        if (requestedTab == null) return@LaunchedEffect
+        navigator.selectBehindOverlay(requestedTab)
+        onTabRequestHandled()
     }
 
     LaunchedEffect(incomingDeepLink) {
@@ -169,7 +169,7 @@ private fun App(
     CompositionLocalProvider(LocalIsInSinglePaneMode provides !listPaneVisible) {
         KeyGoNavigationWrapper(
             selectedRoute = navigator.state.selectedTab,
-            navigateToTopLevelDestination = { navigator.navigate(it) },
+            navigateToTab = { navigator.navigate(it) },
             onButtonClicked = { navigator.navigate(RouteDestination.SelectItemType) },
             onItemSelected = { type -> navigator.showDetail(RouteDestination.CreateItem(type)) },
             showChrome = shell.showNavigation,

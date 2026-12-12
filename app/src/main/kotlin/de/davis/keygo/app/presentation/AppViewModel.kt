@@ -40,15 +40,18 @@ internal class AppViewModel(
 
     val needsAttentionCount: StateFlow<Int> = passwordHealthAttention.needsAttention
 
-    private val _requestedTopLevelRoute = MutableStateFlow<NavKey?>(null)
-    val requestedTopLevelRoute = _requestedTopLevelRoute.asStateFlow()
+    private val _requestedTab = MutableStateFlow<NavKey?>(null)
+    val requestedTab = _requestedTab.asStateFlow()
 
     private val _incomingDeepLink = MutableStateFlow<DeepLink?>(null)
 
     /** A link that arrived while the app was running, until the navigation has taken it. */
     val incomingDeepLink = _incomingDeepLink.asStateFlow()
 
-    /** The readable link this Activity was started with, which its launch navigation opens. */
+    /**
+     * The readable link this Activity was started with, which its launch navigation opens. Set
+     * before the first composition and read once, so it is not observable.
+     */
     var launchLink: DeepLink? = null
         private set
     private var isLaunchLinkChecked = false
@@ -66,11 +69,11 @@ internal class AppViewModel(
 
     fun onIntentAction(action: String?) {
         AppDestinations.fromIntentAction(action)
-            ?.let { dest -> _requestedTopLevelRoute.update { dest.route } }
+            ?.let { dest -> _requestedTab.update { dest.route } }
     }
 
-    fun onTopLevelRouteRequestHandled() {
-        _requestedTopLevelRoute.value = null
+    fun onTabRequestHandled() {
+        _requestedTab.value = null
     }
 
     /**
