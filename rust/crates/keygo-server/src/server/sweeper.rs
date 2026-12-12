@@ -1,6 +1,8 @@
+use crate::api::RateLimits;
 use crate::db::{invites, registrations, sessions};
 use crate::domain::SESSION_RETENTION;
 use sqlx::PgPool;
+use std::sync::Arc;
 use std::time::Duration;
 use tokio::time::MissedTickBehavior;
 
@@ -10,13 +12,15 @@ const INTERVAL: Duration = Duration::from_mins(1);
 
 /// Deletes expired registrations, invites and ended sessions until the task is aborted. A start that
 /// is never finished (a wrong password fails at the client, which then never calls `finish`) leaves
-/// its row behind, so without this the tables would only grow.
-pub async fn run(db: PgPool) {
+/// its row behind, so without this the tables would only grow. The rate limits keep a key for every
+/// network and username they have seen, and forget none of them on their own either.
+pub async fn run(db: PgPool, rate_limits: Arc<RateLimits>) {
     let mut interval = tokio::time::interval(INTERVAL);
     interval.set_missed_tick_behavior(MissedTickBehavior::Delay);
 
     loop {
         interval.tick().await;
+        rate_limits.sweep();
         if let Err(err) = sweep(&db).await {
             tracing::warn!("sweeping expired rows failed: {err:#}");
         }

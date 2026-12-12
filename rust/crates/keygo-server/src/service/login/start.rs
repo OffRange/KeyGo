@@ -27,8 +27,6 @@ pub async fn start(
         credential_request,
     } = input;
 
-    // TODO: rate-limit starts per account
-
     let mut conn = db.acquire().await?;
     let record = opaque_records::find_by_username(&mut conn, &username).await?;
 

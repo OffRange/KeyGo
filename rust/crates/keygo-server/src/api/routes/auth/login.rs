@@ -1,3 +1,4 @@
+use crate::api::client_ip::ClientIp;
 use crate::api::dpop::SingleUseDpopProof;
 use crate::api::{AppState, Json, ServerResult};
 use crate::domain::Username;
@@ -16,10 +17,17 @@ pub fn router() -> Router<AppState> {
 
 async fn start(
     State(state): State<AppState>,
+    client_ip: ClientIp,
     Json(request): Json<StartRequest>,
 ) -> ServerResult<Json<StartResponse>> {
+    let username = Username::parse(&request.username)?;
+    state
+        .rate_limits
+        .login_start
+        .check(client_ip.network(), &username)?;
+
     let input = StartLogin {
-        username: Username::parse(&request.username)?,
+        username,
         credential_request: request.credential_request,
     };
 
@@ -374,5 +382,40 @@ mod tests {
 
         assert_eq!(status, StatusCode::BAD_REQUEST);
         assert_eq!(body["code"], "invalid_request");
+    }
+
+    #[sqlx::test]
+    async fn start_is_limited_alike_for_known_and_unknown_usernames(db: PgPool) {
+        let setup = ServerSetup::generate();
+        let state = app_state(&db, &setup);
+        register(&db, &setup, "ada").await;
+
+        for username in ["ada", "bob"] {
+            for _ in 0..10 {
+                start_over_http(&state, username).await;
+            }
+            let (_, request) = ClientLogin::start(PASSWORD).unwrap();
+            let body = json!({ "username": username, "credential_request": request.to_base64() });
+
+            let (status, body) = post_to(state.clone(), START, body).await;
+
+            assert_eq!(status, StatusCode::TOO_MANY_REQUESTS, "{username}");
+            assert_eq!(body["code"], "rate_limited");
+        }
+        assert_eq!(state.login_states.count(), 20);
+    }
+
+    #[sqlx::test]
+    async fn spellings_of_a_username_share_a_limit(db: PgPool) {
+        let state = app_state(&db, &ServerSetup::generate());
+        for _ in 0..10 {
+            start_over_http(&state, "ada").await;
+        }
+        let (_, request) = ClientLogin::start(PASSWORD).unwrap();
+        let body = json!({ "username": "ADA", "credential_request": request.to_base64() });
+
+        let (status, _) = post_to(state, START, body).await;
+
+        assert_eq!(status, StatusCode::TOO_MANY_REQUESTS);
     }
 }

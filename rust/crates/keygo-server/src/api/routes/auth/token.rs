@@ -36,6 +36,8 @@ async fn token(
     proof: SingleUseDpopProof,
     Json(request): Json<TokenRequest>,
 ) -> ServerResult<Json<Session>> {
+    state.rate_limits.token.check(&proof.jkt)?;
+
     let issued = session::refresh(
         &state.db,
         &state.token_issuer,
@@ -196,5 +198,23 @@ mod tests {
 
         assert_eq!(status, StatusCode::BAD_REQUEST);
         assert_eq!(body["code"], "invalid_request");
+    }
+
+    #[sqlx::test]
+    async fn rate_limited_refresh_keeps_the_token(db: PgPool) {
+        let setup = ServerSetup::generate();
+        let state = app_state(&db, &setup);
+        register(&db, &setup, "ada").await;
+        let prover = prover();
+        let session = sign_in(&state, &prover).await;
+        let rotated = "select count(*) from refresh_tokens where rotated_at is not null";
+        state.rate_limits.token.exhaust(prover.jkt());
+
+        let (status, body) = post_with_proof(&state, &prover, TOKEN, token_body(&session)).await;
+
+        assert_eq!(status, StatusCode::TOO_MANY_REQUESTS);
+        assert_eq!(body["code"], "rate_limited");
+        let rotated: i64 = sqlx::query_scalar(rotated).fetch_one(&db).await.unwrap();
+        assert_eq!(rotated, 0);
     }
 }

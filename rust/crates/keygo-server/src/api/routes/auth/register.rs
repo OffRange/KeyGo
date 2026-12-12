@@ -1,3 +1,4 @@
+use crate::api::client_ip::ClientIp;
 use crate::api::dpop::SingleUseDpopProof;
 use crate::api::{AppState, ErrorCode, HttpError, Json, ServerResult};
 use crate::domain::Username;
@@ -31,8 +32,14 @@ impl HttpError for registration::StartError {
 
 async fn start(
     State(state): State<AppState>,
+    client_ip: ClientIp,
     Json(request): Json<StartRequest>,
 ) -> ServerResult<Json<StartResponse>> {
+    state
+        .rate_limits
+        .register_start
+        .check(&client_ip.network())?;
+
     let input = StartRegistration {
         username: Username::parse(&request.username)?,
         user_id: request.user_id,
@@ -62,9 +69,15 @@ impl HttpError for registration::FinishError {
 
 async fn finish(
     State(state): State<AppState>,
+    client_ip: ClientIp,
     proof: SingleUseDpopProof,
     Json(request): Json<FinishRequest>,
 ) -> ServerResult<(StatusCode, Json<FinishResponse>)> {
+    state
+        .rate_limits
+        .register_finish
+        .check(&client_ip.network())?;
+
     let input = FinishRegistration {
         registration_id: request.registration_id,
         registration_upload: request.registration_upload,
@@ -90,8 +103,9 @@ mod tests {
     use crate::api::error::render;
     use crate::domain::{RegistrationId, UserId};
     use crate::testing::{
-        WRAPPED_ARK, app_state, count, create_invite, device_json, invite_only, key_bundle_json,
-        post, post_to, post_with_proof, proof_post, prover, register, replayable_post, send,
+        WRAPPED_ARK, app_state, client_network, count, create_invite, device_json, invite_only,
+        key_bundle_json, post, post_to, post_with_proof, proof_post, prover, register,
+        replayable_post, send,
     };
     use base64::Engine;
     use base64::engine::general_purpose::URL_SAFE_NO_PAD;
@@ -578,5 +592,33 @@ mod tests {
 
         assert_eq!(status, StatusCode::CREATED);
         assert_eq!(count(&db, "users").await, 1);
+    }
+
+    #[sqlx::test]
+    async fn start_is_rate_limited(db: PgPool) {
+        let state = app_state(&db, &ServerSetup::generate());
+        state.rate_limits.register_start.exhaust(&client_network());
+        let (_, body) = start_body("ada", UserId::random());
+
+        let (status, body) = post_to(state, START, body).await;
+
+        assert_eq!(status, StatusCode::TOO_MANY_REQUESTS);
+        assert_eq!(body["code"], "rate_limited");
+        assert_eq!(count(&db, "pending_registrations").await, 0);
+    }
+
+    #[sqlx::test]
+    async fn rate_limited_finish_keeps_the_registration(db: PgPool) {
+        let state = app_state(&db, &ServerSetup::generate());
+        let (client, body) = start_body("ada", UserId::random());
+        let (_, started) = post_to(state.clone(), START, body).await;
+        state.rate_limits.register_finish.exhaust(&client_network());
+
+        let (status, body) =
+            post_with_proof(&state, &prover(), FINISH, finish_body(client, &started)).await;
+
+        assert_eq!(status, StatusCode::TOO_MANY_REQUESTS);
+        assert_eq!(body["code"], "rate_limited");
+        assert_eq!(count(&db, "pending_registrations").await, 1);
     }
 }

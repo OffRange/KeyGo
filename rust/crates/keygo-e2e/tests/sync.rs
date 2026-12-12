@@ -12,7 +12,7 @@ use keygo_client::sync::{
 use keygo_core::{AccountRootKey, KeyMaterial, OpaqueKek, Sealed, UserId, Wraps};
 use keygo_dpop::testing::TestSigner;
 use keygo_opaque::server::ServerSetup;
-use keygo_server::api::{AppState, router};
+use keygo_server::api::AppState;
 use keygo_server::testing;
 use sqlx::PgPool;
 use std::sync::Arc;
@@ -37,7 +37,7 @@ impl Transport for TowerTransport {
             .body(Body::from(request.body))
             .map_err(|_| NetworkError::Other)?;
 
-        let response = router(self.0.clone())
+        let response = testing::app(self.0.clone())
             .oneshot(built)
             .await
             .map_err(|_| NetworkError::Other)?;

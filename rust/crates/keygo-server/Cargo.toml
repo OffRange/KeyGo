@@ -23,6 +23,7 @@ hmac.workspace = true
 sha2 = { workspace = true, features = ["zeroize"] }
 http-body-util = { version = "0.1.5", optional = true }
 tower = { version = "0.5.3", features = ["util"], optional = true }
+governor = "0.10.4"
 ipnet = "2.12.3"
 
 anstream = "1.0.0"

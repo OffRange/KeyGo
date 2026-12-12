@@ -12,8 +12,9 @@ pub async fn start(config: &DeploymentConfig, listen: SocketAddr) -> anyhow::Res
     let db = db::connect(&config.database, &config.secrets).await?;
     db::migrate(&db).await?;
 
-    let sweeper = tokio::spawn(sweeper::run(db.clone()));
-    let app = api::router(AppState::new(config, db)?);
+    let state = AppState::new(config, db.clone())?;
+    let sweeper = tokio::spawn(sweeper::run(db, state.rate_limits.clone()));
+    let app = api::router(state);
     let listener = TcpListener::bind(listen)
         .await
         .with_context(|| format!("cannot listen on {listen}"))?;

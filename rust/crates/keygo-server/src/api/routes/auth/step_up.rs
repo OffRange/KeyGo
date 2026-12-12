@@ -36,8 +36,11 @@ async fn start(
     authenticated: Authenticated,
     Json(request): Json<StartRequest>,
 ) -> ServerResult<Json<StartResponse>> {
+    let user_id = authenticated.claims().user_id();
+    state.rate_limits.step_up_start.check(user_id)?;
+
     let input = StartStepUp {
-        user_id: authenticated.claims().user_id(),
+        user_id,
         credential_request: request.credential_request,
     };
 
@@ -352,5 +355,21 @@ mod tests {
         assert_eq!(status, StatusCode::UNAUTHORIZED);
         assert_eq!(body["code"], "session_revoked");
         assert!(body.get("reason").is_none());
+    }
+
+    #[sqlx::test]
+    async fn start_is_rate_limited(db: PgPool) {
+        let prover = prover();
+        let (state, issued) = signed_in(&db, &prover).await;
+        let token = issued.access_token.expose();
+        for _ in 0..5 {
+            start_over_http(&state, &prover, token).await;
+        }
+
+        let (status, body) = post_with_token(&state, &prover, START, token, start_body().1).await;
+
+        assert_eq!(status, StatusCode::TOO_MANY_REQUESTS);
+        assert_eq!(body["code"], "rate_limited");
+        assert_eq!(state.step_up_states.count(), 5);
     }
 }

@@ -1,4 +1,4 @@
-use crate::api::TrustedProxies;
+use crate::api::{RateLimits, TrustedProxies};
 use crate::cache::{LoginStates, StepUpStates};
 use crate::config::DeploymentConfig;
 use crate::domain::TokenIssuer;
@@ -20,6 +20,7 @@ pub struct AppState {
     pub dpop_verifier: Arc<DpopVerifier>,
     pub token_issuer: Arc<TokenIssuer>,
     pub trusted_proxies: TrustedProxies,
+    pub rate_limits: Arc<RateLimits>,
 }
 
 impl AppState {
@@ -41,6 +42,7 @@ impl AppState {
             dpop_verifier: Arc::new(DpopVerifier::new()),
             token_issuer: Arc::new(TokenIssuer::new(secrets.access_token_key()?, issuer)),
             trusted_proxies: TrustedProxies::new(&config.server.trusted_proxies),
+            rate_limits: Arc::default(),
         })
     }
 }

@@ -9,10 +9,13 @@ use crate::service::login::{self, FinishLogin, StartLogin};
 use crate::service::registration::{self, FinishRegistration, Signup, StartRegistration};
 use crate::service::session::{self, Issued};
 use crate::service::{handshake, invite};
+use axum::Router;
 use axum::body::Body;
+use axum::extract::connect_info::MockConnectInfo;
 use axum::http::header::AUTHORIZATION;
 use axum::http::{HeaderMap, Method, Request, StatusCode};
 use http_body_util::BodyExt;
+use ipnet::IpNet;
 use keygo_core::{AccountRootKey, Sealed};
 use keygo_dpop::DpopVerifier;
 use keygo_dpop::testing::TestSigner;
@@ -21,6 +24,7 @@ use keygo_opaque::client::{ClientLogin, ClientRegistration};
 use keygo_opaque::server::ServerSetup;
 use serde_json::{Value, json};
 use sqlx::{AssertSqlSafe, PgPool};
+use std::net::{IpAddr, Ipv4Addr, SocketAddr};
 use std::sync::Arc;
 use std::time::Duration;
 use tower::ServiceExt;
@@ -232,6 +236,18 @@ pub fn assert_expires_after(remaining: f64, ttl: Duration) {
     );
 }
 
+/// The address every request through `app` comes from.
+pub const CLIENT: Ipv4Addr = Ipv4Addr::new(203, 0, 113, 7);
+
+pub fn client_network() -> IpNet {
+    IpNet::from(IpAddr::from(CLIENT))
+}
+
+/// The router as `serve` runs it, with the peer address a real connection would provide.
+pub fn app(state: AppState) -> Router {
+    router(state).layer(MockConnectInfo(SocketAddr::from((CLIENT, 443))))
+}
+
 /// Requests that must see each other's login states share one `AppState` through `post_to`.
 pub fn app_state(db: &PgPool, setup: &ServerSetup) -> AppState {
     AppState {
@@ -244,6 +260,7 @@ pub fn app_state(db: &PgPool, setup: &ServerSetup) -> AppState {
         dpop_verifier: Arc::new(DpopVerifier::new()),
         token_issuer: Arc::new(token_issuer()),
         trusted_proxies: TrustedProxies::new(&[]),
+        rate_limits: Arc::default(),
     }
 }
 pub async fn post(db: &PgPool, setup: &ServerSetup, uri: &str, body: Value) -> (StatusCode, Value) {
@@ -377,7 +394,7 @@ pub async fn replayable_post(
 }
 
 pub async fn send(state: &AppState, request: Request<Body>) -> (StatusCode, HeaderMap, Value) {
-    let response = router(state.clone()).oneshot(request).await.unwrap();
+    let response = app(state.clone()).oneshot(request).await.unwrap();
     let status = response.status();
     let headers = response.headers().clone();
     let body = response.into_body().collect().await.unwrap().to_bytes();
