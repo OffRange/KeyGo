@@ -24,10 +24,10 @@ class AppNavigationStateTest {
     fun `a saved navigation comes back as it was, waiting link included`() {
         val state = AppNavigationState(
             overlayStack = NavBackStack(AuthRoute(showBiometricPromptIfPossible = false)),
-            topLevelRoute = SettingsRoute,
-            backStacks = TABS.associateWith { NavBackStack<NavKey>(it) },
+            selectedTab = SettingsRoute,
+            tabStacks = TABS.associateWith { NavBackStack<NavKey>(it) },
         ).apply {
-            backStacks.getValue(SettingsRoute).add(AccountRoute)
+            tabStacks.getValue(SettingsRoute).add(AccountRoute)
             pendingLink = DeepLink(listOf(SettingsRoute, AccountRoute), PendingLink.ServerInvite)
         }
 
@@ -37,10 +37,10 @@ class AppNavigationStateTest {
         )
 
         assertEquals(state.overlayStack.toList(), restored.overlayStack.toList())
-        assertEquals(SettingsRoute, restored.topLevelRoute)
+        assertEquals(SettingsRoute, restored.selectedTab)
         assertEquals(
-            state.backStacks.mapValues { it.value.toList() },
-            restored.backStacks.mapValues { it.value.toList() },
+            state.tabStacks.mapValues { it.value.toList() },
+            restored.tabStacks.mapValues { it.value.toList() },
         )
         assertEquals(state.pendingLink, restored.pendingLink)
         assertEquals(PendingLink.ServerInvite, restored.pendingLinkKind)

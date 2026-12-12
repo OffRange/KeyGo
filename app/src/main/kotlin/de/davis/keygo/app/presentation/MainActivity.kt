@@ -123,8 +123,8 @@ private fun App(
     onDeepLinkHandled: () -> Unit,
 ) {
     val navigator = rememberAppNavigator(
-        startRoute = RouteDestination.Home,
-        topLevelRoutes = TopLevelRoutes,
+        startTab = RouteDestination.Home,
+        tabs = Tabs,
         launchLink = launchLink,
         hasAccess = hasAccess,
         isSessionActive = isSessionActive,
@@ -168,7 +168,7 @@ private fun App(
 
     CompositionLocalProvider(LocalIsInSinglePaneMode provides !listPaneVisible) {
         KeyGoNavigationWrapper(
-            selectedRoute = navigator.state.topLevelRoute,
+            selectedRoute = navigator.state.selectedTab,
             navigateToTopLevelDestination = { navigator.navigate(it) },
             onButtonClicked = { navigator.navigate(RouteDestination.SelectItemType) },
             onItemSelected = { type -> navigator.showDetail(RouteDestination.CreateItem(type)) },

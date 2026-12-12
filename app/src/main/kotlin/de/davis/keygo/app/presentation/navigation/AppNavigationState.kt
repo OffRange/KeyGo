@@ -24,21 +24,21 @@ import kotlinx.serialization.encoding.Encoder
  *
  * - The **overlay stack**: the unlock gate, first run, or a placed flow that stands on its own.
  *   While it holds anything it is all that shows.
- * - One **back stack per top level route**, each keeping its own history. Only the selected one is
+ * - One **back stack per tab**, each keeping its own history. Only the selected one is
  *   shown, with nothing underneath it, so back out of its base leaves the app.
  * - The **pending link**: a link that has not been shown yet because the gate or first run is up.
  *   It sits in no stack until it is placed.
  */
 class AppNavigationState(
     val overlayStack: NavBackStack<NavKey>,
-    topLevelRoute: NavKey,
-    val backStacks: Map<NavKey, NavBackStack<NavKey>>,
+    selectedTab: NavKey,
+    val tabStacks: Map<NavKey, NavBackStack<NavKey>>,
     private val pendingLinkStack: NavBackStack<NavKey> = NavBackStack(),
     pendingLinkKind: PendingLink? = null,
 ) {
 
     /** The selected navigation bar destination. */
-    var topLevelRoute: NavKey by mutableStateOf(topLevelRoute)
+    var selectedTab: NavKey by mutableStateOf(selectedTab)
 
     /** What the pending link is for, the one part of it the gate and first run show. */
     var pendingLinkKind: PendingLink? by mutableStateOf(pendingLinkKind)
@@ -75,7 +75,7 @@ class AppNavigationState(
 
     /** The stack destinations are currently pushed onto and popped from. */
     val currentStack: NavBackStack<NavKey>
-        get() = if (isOverlaid) overlayStack else backStacks.getValue(topLevelRoute)
+        get() = if (isOverlaid) overlayStack else tabStacks.getValue(selectedTab)
 
     /**
      * What the detail pane is showing, or null while the list has the window to itself.
@@ -96,11 +96,11 @@ class AppNavigationState(
         entryProvider: (NavKey) -> NavEntry<NavKey>,
     ): List<NavEntry<NavKey>> {
         val overlayEntries = rememberDecoratedEntries(overlayStack, entryProvider)
-        val topLevelEntries = backStacks.mapValues { (_, stack) ->
+        val tabEntries = tabStacks.mapValues { (_, stack) ->
             rememberDecoratedEntries(stack, entryProvider)
         }
 
-        return visible(overlayEntries, topLevelEntries)
+        return visible(overlayEntries, tabEntries)
     }
 
     /**
@@ -113,7 +113,7 @@ class AppNavigationState(
     fun <T> visible(overlay: List<T>, tabs: Map<NavKey, List<T>>): List<T> = when {
         isCovered -> listOf(overlay.last())
         isOverlaid -> overlay
-        else -> tabs.getValue(topLevelRoute)
+        else -> tabs.getValue(selectedTab)
     }
 
     object Serializer : KSerializer<AppNavigationState> {
@@ -125,8 +125,8 @@ class AppNavigationState(
                 saved,
                 SavedNavigation(
                     overlay = value.overlayStack.toList(),
-                    topLevelRoute = value.topLevelRoute,
-                    tabs = value.backStacks.map { (root, stack) -> SavedTab(root, stack.toList()) },
+                    selectedTab = value.selectedTab,
+                    tabs = value.tabStacks.map { (root, stack) -> SavedTab(root, stack.toList()) },
                     pendingLinkStack = value.pendingLinkStack.toList(),
                     pendingLinkKind = value.pendingLinkKind,
                 ),
@@ -136,8 +136,8 @@ class AppNavigationState(
             decoder.decodeSerializableValue(saved).run {
                 AppNavigationState(
                     overlayStack = NavBackStack(*overlay.toTypedArray()),
-                    topLevelRoute = topLevelRoute,
-                    backStacks = tabs.associate { it.root to NavBackStack(*it.stack.toTypedArray()) },
+                    selectedTab = selectedTab,
+                    tabStacks = tabs.associate { it.root to NavBackStack(*it.stack.toTypedArray()) },
                     pendingLinkStack = NavBackStack(*pendingLinkStack.toTypedArray()),
                     pendingLinkKind = pendingLinkKind,
                 )
@@ -165,7 +165,7 @@ private class SavedTab(val root: SavedKey, val stack: List<SavedKey>)
 @Serializable
 private class SavedNavigation(
     val overlay: List<SavedKey>,
-    val topLevelRoute: SavedKey,
+    val selectedTab: SavedKey,
     val tabs: List<SavedTab>,
     val pendingLinkStack: List<SavedKey>,
     val pendingLinkKind: PendingLink?,

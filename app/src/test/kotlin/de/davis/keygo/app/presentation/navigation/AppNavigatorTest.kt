@@ -23,8 +23,8 @@ class AppNavigatorTest {
 
     private fun state(vararg overlay: NavKey) = AppNavigationState(
         overlayStack = NavBackStack(*overlay),
-        topLevelRoute = RouteDestination.Home,
-        backStacks = TOP_LEVEL_ROUTES.associateWith { NavBackStack<NavKey>(it) },
+        selectedTab = RouteDestination.Home,
+        tabStacks = TABS.associateWith { NavBackStack<NavKey>(it) },
     )
 
     /** A navigator whose overlay starts as [overlay], bottom first; a cold start gate by default. */
@@ -36,7 +36,7 @@ class AppNavigatorTest {
 
     private val AppNavigator.shown: List<NavKey>
         get() = if (state.isOverlaid) state.overlayStack.toList()
-        else state.backStacks.getValue(state.topLevelRoute).toList()
+        else state.tabStacks.getValue(state.selectedTab).toList()
 
     // ---- the overlay ----
 
@@ -306,7 +306,7 @@ class AppNavigatorTest {
     }
 
     @Test
-    fun `a top level route is not switched to while the overlay owns the window`() {
+    fun `a tab is not switched to while the overlay owns the window`() {
         val navigator = navigator(SelectItemForTotpRoute(DEEP_LINK_URI))
 
         navigator.navigate(SettingsRoute)
@@ -341,7 +341,7 @@ class AppNavigatorTest {
         val navigator = launched(INVITE_LINK, hasAccess = true, isSessionActive = true)
 
         assertEquals(null, navigator.state.pendingLink)
-        assertEquals(SettingsRoute, navigator.state.topLevelRoute)
+        assertEquals(SettingsRoute, navigator.state.selectedTab)
         assertEquals(INVITE_TAB, navigator.displayed)
     }
 
@@ -350,12 +350,12 @@ class AppNavigatorTest {
         val navigator = launched(INVITE_LINK, hasAccess = true)
 
         assertEquals(listOf(AuthRoute()), navigator.displayed)
-        assertEquals(RouteDestination.Home, navigator.state.topLevelRoute)
+        assertEquals(RouteDestination.Home, navigator.state.selectedTab)
         assertEquals(listOf(SettingsRoute), navigator.settingsTab)
 
         navigator.unlock()
 
-        assertEquals(SettingsRoute, navigator.state.topLevelRoute)
+        assertEquals(SettingsRoute, navigator.state.selectedTab)
         assertEquals(INVITE_TAB, navigator.displayed)
     }
 
@@ -392,7 +392,7 @@ class AppNavigatorTest {
         navigator.openDeepLink(INVITE_LINK, isSessionActive = true)
 
         assertFalse(navigator.state.isOverlaid)
-        assertEquals(SettingsRoute, navigator.state.topLevelRoute)
+        assertEquals(SettingsRoute, navigator.state.selectedTab)
         assertEquals(INVITE_TAB, navigator.shown)
     }
 
@@ -405,7 +405,7 @@ class AppNavigatorTest {
 
         navigator.openDeepLink(INVITE_LINK, isSessionActive = true)
 
-        assertEquals(SettingsRoute, navigator.state.topLevelRoute)
+        assertEquals(SettingsRoute, navigator.state.selectedTab)
         assertEquals(INVITE_TAB, navigator.displayed)
     }
 
@@ -459,7 +459,7 @@ class AppNavigatorTest {
         navigator.openDeepLink(INVITE_LINK, isSessionActive = false)
 
         assertEquals(listOf(OnboardingRoute), navigator.displayed)
-        assertEquals(RouteDestination.Home, navigator.state.topLevelRoute)
+        assertEquals(RouteDestination.Home, navigator.state.selectedTab)
         assertEquals(INVITE_LINK, navigator.state.pendingLink)
     }
 
@@ -558,20 +558,20 @@ class AppNavigatorTest {
         assertEquals(INVITE_TAB, navigator.settingsTab)
     }
 
-    // ---- top level routes ----
+    // ---- tabs ----
 
     @Test
-    fun `a top level route is the whole of what is shown, with nothing underneath it`() {
+    fun `a tab is the whole of what is shown, with nothing underneath it`() {
         val navigator = unlocked()
 
         navigator.navigate(SettingsRoute)
 
-        assertEquals(SettingsRoute, navigator.state.topLevelRoute)
+        assertEquals(SettingsRoute, navigator.state.selectedTab)
         assertEquals(listOf(SettingsRoute), navigator.shown)
     }
 
     @Test
-    fun `coming back to a top level route lands where it was left`() {
+    fun `coming back to a tab lands where it was left`() {
         val navigator = unlocked()
         navigator.navigate(SettingsRoute)
         navigator.navigate(ChangePasswordRoute)
@@ -584,7 +584,7 @@ class AppNavigatorTest {
     }
 
     @Test
-    fun `each top level route keeps a history of its own`() {
+    fun `each tab keeps a history of its own`() {
         val navigator = unlocked()
         val itemId = newItemId()
         navigator.showDetail(RouteDestination.ViewItem(itemId))
@@ -614,7 +614,7 @@ class AppNavigatorTest {
     }
 
     @Test
-    fun `picking the top level route already shown pops back to its base`() {
+    fun `picking the tab already shown pops back to its base`() {
         val navigator = unlocked()
         navigator.navigate(SettingsRoute)
         navigator.navigate(ChangePasswordRoute)
@@ -625,7 +625,7 @@ class AppNavigatorTest {
     }
 
     @Test
-    fun `back at the base of a top level route leaves the stack for the display to exit through`() {
+    fun `back at the base of a tab leaves the stack for the display to exit through`() {
         val navigator = unlocked()
         navigator.navigate(SettingsRoute)
         navigator.navigate(ChangePasswordRoute)
@@ -634,7 +634,7 @@ class AppNavigatorTest {
         assertEquals(listOf(SettingsRoute), navigator.shown)
 
         navigator.goBack()
-        assertEquals(SettingsRoute, navigator.state.topLevelRoute)
+        assertEquals(SettingsRoute, navigator.state.selectedTab)
         assertEquals(listOf(SettingsRoute), navigator.shown)
     }
 
@@ -669,7 +669,7 @@ class AppNavigatorTest {
         )
         assertEquals(
             listOf(RouteDestination.Home),
-            navigator.state.backStacks.getValue(RouteDestination.Home).toList(),
+            navigator.state.tabStacks.getValue(RouteDestination.Home).toList(),
         )
 
         navigator.goBack()
@@ -774,7 +774,7 @@ class AppNavigatorTest {
 
         assertEquals(
             listOf(RouteDestination.Home, RouteDestination.ViewItem(itemId)),
-            navigator.state.backStacks.getValue(RouteDestination.Home).toList(),
+            navigator.state.tabStacks.getValue(RouteDestination.Home).toList(),
         )
         assertEquals(
             listOf(SettingsRoute, ChangePasswordRoute),
@@ -881,7 +881,7 @@ class AppNavigatorTest {
 
         navigator.selectBehindOverlay(ChangePasswordRoute)
 
-        assertEquals(RouteDestination.Home, navigator.state.topLevelRoute)
+        assertEquals(RouteDestination.Home, navigator.state.selectedTab)
     }
 
     @Test
@@ -895,7 +895,7 @@ class AppNavigatorTest {
         navigator.navigate(RouteDestination.Home)
 
         assertEquals(listOf(AuthRoute()), navigator.shown)
-        assertEquals(RouteDestination.Home, navigator.state.topLevelRoute)
+        assertEquals(RouteDestination.Home, navigator.state.selectedTab)
     }
 
     @Test
@@ -922,7 +922,7 @@ class AppNavigatorTest {
 
         assertEquals(
             listOf(RouteDestination.Home),
-            navigator.state.backStacks.getValue(RouteDestination.Home).toList(),
+            navigator.state.tabStacks.getValue(RouteDestination.Home).toList(),
         )
         assertEquals(listOf(AuthRoute()), navigator.shown)
     }
@@ -937,7 +937,7 @@ class AppNavigatorTest {
 
         assertEquals(
             listOf(RouteDestination.Home, RouteDestination.CreateItem(VaultItemType.Login)),
-            navigator.state.backStacks.getValue(RouteDestination.Home).toList(),
+            navigator.state.tabStacks.getValue(RouteDestination.Home).toList(),
         )
     }
 
@@ -1025,7 +1025,7 @@ class AppNavigatorTest {
     // ---- what the display is handed ----
 
     private val AppNavigator.displayed: List<NavKey>
-        get() = state.visible(state.overlayStack.toList(), state.backStacks)
+        get() = state.visible(state.overlayStack.toList(), state.tabStacks)
 
     @Test
     fun `a gate over a preserved picker is displayed alone, so nothing peeks out under it`() {
@@ -1065,10 +1065,10 @@ class AppNavigatorTest {
     private fun unlocked(): AppNavigator = navigator().apply { unlock() }
 
     private val AppNavigator.settingsTab: List<NavKey>
-        get() = state.backStacks.getValue(SettingsRoute).toList()
+        get() = state.tabStacks.getValue(SettingsRoute).toList()
 
     private companion object {
-        val TOP_LEVEL_ROUTES: Set<NavKey> = linkedSetOf(
+        val TABS: Set<NavKey> = linkedSetOf(
             RouteDestination.Home,
             PasswordHealthRoute,
             RouteDestination.Connectivity,

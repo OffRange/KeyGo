@@ -26,28 +26,28 @@ class AppNavigator(val state: AppNavigationState) {
     }
 
     fun navigate(route: NavKey) = whenUnlocked {
-        val isTopLevel = !state.isOverlaid && route in state.backStacks
-        if (isTopLevel) selectTopLevel(route)
+        val isTab = !state.isOverlaid && route in state.tabStacks
+        if (isTab) selectTab(route)
         else state.currentStack.add(route)
     }
 
     /**
-     * Selects the top level [route] for a request from outside the app, such as a notification.
+     * Selects the tab [route] for a request from outside the app, such as a notification.
      * Not gated: it only changes what sits under the overlay, so a gate stays up and the unlock
      * reveals [route].
      */
     fun selectBehindOverlay(route: NavKey) {
-        if (route in state.backStacks) state.topLevelRoute = route
+        if (route in state.tabStacks) state.selectedTab = route
     }
 
     /**
-     * Switches to the top level [route], keeping whatever history it had. Picking the destination
+     * Switches to [tab], keeping whatever history it had. Picking the destination
      * already showing is what clears it, popping back to its base. Nothing sits underneath a base,
      * so back from there closes the app.
      */
-    private fun selectTopLevel(route: NavKey) {
-        if (route == state.topLevelRoute) state.backStacks.getValue(route).popToBase()
-        else state.topLevelRoute = route
+    private fun selectTab(tab: NavKey) {
+        if (tab == state.selectedTab) state.tabStacks.getValue(tab).popToBase()
+        else state.selectedTab = tab
     }
 
     /**
@@ -131,11 +131,11 @@ class AppNavigator(val state: AppNavigationState) {
         val root = link.pending.tabRoot()
         if (root == null) state.overlayStack.addAll(link.backStack)
         else {
-            state.backStacks.getValue(root).run {
+            state.tabStacks.getValue(root).run {
                 popToBase()
                 addAll(link.backStack)
             }
-            state.topLevelRoute = root
+            state.selectedTab = root
         }
     }
 
@@ -170,7 +170,7 @@ class AppNavigator(val state: AppNavigationState) {
      * waiting full screen behind the unlock.
      */
     fun dropAutoSelectedDetail() {
-        val stack = state.backStacks.getValue(state.topLevelRoute)
+        val stack = state.tabStacks.getValue(state.selectedTab)
         if (stack.lastOrNull() is RouteDestination.ViewItem) stack.removeLastOrNull()
     }
 
@@ -193,13 +193,13 @@ private fun NavBackStack<NavKey>.popToBase() {
  * Creates the app's navigator. Its state survives configuration changes and process death, and only
  * a freshly created one is launched, so [launchLink] is never opened a second time.
  *
- * @param startRoute the top level route the app opens on. Must be one of [topLevelRoutes].
- * @param topLevelRoutes the navigation bar's destinations, one back stack each.
+ * @param startTab the tab the app opens on. Must be one of [tabs].
+ * @param tabs the navigation bar's destinations, one back stack each.
  */
 @Composable
 fun rememberAppNavigator(
-    startRoute: NavKey,
-    topLevelRoutes: Set<NavKey>,
+    startTab: NavKey,
+    tabs: Set<NavKey>,
     launchLink: DeepLink?,
     hasAccess: Boolean,
     isSessionActive: Boolean,
@@ -207,8 +207,8 @@ fun rememberAppNavigator(
     val state = rememberSerializable(serializer = AppNavigationState.Serializer) {
         AppNavigationState(
             overlayStack = NavBackStack(),
-            topLevelRoute = startRoute,
-            backStacks = topLevelRoutes.associateWith { NavBackStack<NavKey>(it) },
+            selectedTab = startTab,
+            tabStacks = tabs.associateWith { NavBackStack<NavKey>(it) },
         ).also { AppNavigator(it).launch(launchLink, hasAccess, isSessionActive) }
     }
     return remember(state) { AppNavigator(state) }
