@@ -18,7 +18,9 @@ repository.
 make -C rust test                      # Rust workspace tests (server tests need Postgres, see below)
 make -C rust bindgen                   # Generate uniffi bindings
 make -C rust db                        # Dev Postgres (docker) + migrations + dev secrets
-make -C rust serve                     # Run keygo-server against the dev Postgres
+make -C rust serve                     # Run keygo-server (starts db, adb-reverses the port to devices)
+make -C rust invite [ttl=7d]           # Create an invite (also: invites, invite-revoke id=<id>)
+make -C rust device                    # Redo the adb reverse after a device reconnects
 make -C rust prepare                   # Refresh committed .sqlx data after changing a query
 make -C rust migration name=<desc>     # Add a sqlx migration
 ./gradlew build                        # Full build
