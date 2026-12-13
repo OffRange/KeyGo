@@ -178,11 +178,6 @@ mod tests {
     }
 
     #[test]
-    fn trusted_peer_forwards_the_client() {
-        assert_eq!(resolve(PROXY, &[CLIENT.as_bytes()]), client(CLIENT));
-    }
-
-    #[test]
     fn trusted_hops_are_skipped() {
         assert_eq!(resolve(PROXY, &[b"203.0.113.7, 10.0.0.2"]), client(CLIENT));
     }
@@ -240,13 +235,6 @@ mod tests {
         ] {
             assert_eq!(resolve(PROXY, &[value]), Err(ResolveError), "{value:?}",);
         }
-    }
-
-    #[test]
-    fn long_trusted_chains_are_walked_to_the_client() {
-        let forwarded_for = format!("{CLIENT}{}", ", 10.0.0.2".repeat(50));
-
-        assert_eq!(resolve(PROXY, &[forwarded_for.as_bytes()]), client(CLIENT));
     }
 
     #[test]

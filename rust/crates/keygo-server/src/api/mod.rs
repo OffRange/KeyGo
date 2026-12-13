@@ -93,13 +93,12 @@ mod tests {
         send(state, request).await
     }
 
-    async fn send_empty(route: &Route) -> (StatusCode, Vec<u8>) {
-        let request = Request::builder()
+    fn empty_request(route: &Route) -> Request<Body> {
+        Request::builder()
             .method(route.method.as_str())
             .uri(&route.path)
             .body(Body::empty())
-            .unwrap();
-        send(state(), request).await
+            .unwrap()
     }
 
     pub(super) fn state() -> AppState {
@@ -157,7 +156,7 @@ mod tests {
     #[tokio::test]
     async fn every_endpoint_demands_its_declared_auth() {
         for route in keygo_api::endpoints::all_routes() {
-            let (status, body) = send_empty(&route).await;
+            let (status, body) = send(state(), empty_request(&route)).await;
             let code = serde_json::from_slice::<Value>(&body)
                 .ok()
                 .map(|body| body["code"].clone());
@@ -258,13 +257,10 @@ mod tests {
         let state = state_with_baseline(1);
         state.rate_limits.baseline.exhaust(&client_network());
         for route in keygo_api::endpoints::all_routes() {
-            let request = Request::builder()
-                .method(route.method.as_str())
-                .uri(&route.path)
-                .body(Body::empty())
+            let response = app(state.clone())
+                .oneshot(empty_request(&route))
+                .await
                 .unwrap();
-
-            let response = app(state.clone()).oneshot(request).await.unwrap();
 
             assert_eq!(
                 response.status(),

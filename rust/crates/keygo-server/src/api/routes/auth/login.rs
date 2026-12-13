@@ -79,9 +79,14 @@ mod tests {
     const START: &str = "/api/v1/auth/login/start";
     const FINISH: &str = "/api/v1/auth/login/finish";
 
-    async fn start_over_http(state: &AppState, username: &str) -> (ClientLogin, Value) {
+    fn start_body(username: &str) -> (ClientLogin, Value) {
         let (client, request) = ClientLogin::start(PASSWORD).unwrap();
         let body = json!({ "username": username, "credential_request": request.to_base64() });
+        (client, body)
+    }
+
+    async fn start_over_http(state: &AppState, username: &str) -> (ClientLogin, Value) {
+        let (client, body) = start_body(username);
         let (status, started) = post_to(state.clone(), START, body).await;
         assert_eq!(status, StatusCode::OK);
         (client, started)
@@ -301,10 +306,8 @@ mod tests {
     #[sqlx::test]
     async fn start_rejects_an_invalid_username(db: PgPool) {
         let state = app_state(&db, &ServerSetup::generate());
-        let (_, request) = ClientLogin::start(PASSWORD).unwrap();
-        let body = json!({ "username": "a", "credential_request": request.to_base64() });
 
-        let (status, body) = post_to(state.clone(), START, body).await;
+        let (status, body) = post_to(state, START, start_body("a").1).await;
 
         assert_eq!(status, StatusCode::BAD_REQUEST);
         assert_eq!(body["code"], "invalid_username");
@@ -394,10 +397,8 @@ mod tests {
             for _ in 0..10 {
                 start_over_http(&state, username).await;
             }
-            let (_, request) = ClientLogin::start(PASSWORD).unwrap();
-            let body = json!({ "username": username, "credential_request": request.to_base64() });
 
-            let (status, body) = post_to(state.clone(), START, body).await;
+            let (status, body) = post_to(state.clone(), START, start_body(username).1).await;
 
             assert_eq!(status, StatusCode::TOO_MANY_REQUESTS, "{username}");
             assert_eq!(body["code"], "rate_limited");
@@ -411,10 +412,8 @@ mod tests {
         for _ in 0..10 {
             start_over_http(&state, "ada").await;
         }
-        let (_, request) = ClientLogin::start(PASSWORD).unwrap();
-        let body = json!({ "username": "ADA", "credential_request": request.to_base64() });
 
-        let (status, _) = post_to(state, START, body).await;
+        let (status, _) = post_to(state, START, start_body("ADA").1).await;
 
         assert_eq!(status, StatusCode::TOO_MANY_REQUESTS);
     }
