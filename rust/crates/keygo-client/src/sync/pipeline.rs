@@ -59,7 +59,7 @@ fn proof_method(method: Method) -> Htm {
 }
 
 impl HttpResponse {
-    fn header_value(&self, name: &str) -> Option<&str> {
+    pub(super) fn header_value(&self, name: &str) -> Option<&str> {
         self.headers
             .iter()
             .find(|h| h.name.eq_ignore_ascii_case(name))
@@ -362,7 +362,7 @@ impl SyncClient {
 
     async fn failure(&self, state: &mut AuthState, response: &HttpResponse) -> SyncError {
         let Some(signed_out) = response.sign_out_error() else {
-            return from_response(response.status, &response.body);
+            return from_response(response);
         };
         // The server has killed this token, so a failed clear is harmless.
         let _ = self.end_session(state).await;

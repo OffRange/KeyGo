@@ -430,7 +430,12 @@ mod tests {
             ("invite_required", SyncError::InviteRequired),
             ("invite_invalid", SyncError::InviteInvalid),
             ("fresh_auth_required", SyncError::FreshAuthRequired),
-            ("rate_limited", SyncError::RateLimited),
+            (
+                "rate_limited",
+                SyncError::RateLimited {
+                    retry_after_secs: None,
+                },
+            ),
         ] {
             let (client, transport) = fake_client();
             transport.push(400, &[], &error_body(code));
@@ -444,12 +449,39 @@ mod tests {
         let (client, transport) = fake_client();
         transport.push(
             429,
-            &[],
+            &[("Retry-After", "90")],
             br#"{"code":"rate_limited","message":"slow down"}"#,
         );
 
-        assert_eq!(client.meta().await.unwrap_err(), SyncError::RateLimited);
+        assert_eq!(
+            client.meta().await.unwrap_err(),
+            SyncError::RateLimited {
+                retry_after_secs: Some(90),
+            },
+        );
         assert_eq!(transport.requests().len(), 1);
+    }
+
+    #[tokio::test]
+    async fn unusable_retry_after_is_left_out() {
+        for value in [
+            "0",
+            "-1",
+            "soon",
+            "4294967296",
+            "Wed, 21 Oct 2015 07:28:00 GMT",
+        ] {
+            let (client, transport) = fake_client();
+            transport.push(429, &[("retry-after", value)], &error_body("rate_limited"));
+
+            assert_eq!(
+                client.meta().await.unwrap_err(),
+                SyncError::RateLimited {
+                    retry_after_secs: None,
+                },
+                "{value}",
+            );
+        }
     }
 
     #[tokio::test]

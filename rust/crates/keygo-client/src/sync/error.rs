@@ -1,7 +1,7 @@
 use keygo_api::domain::RevokeReason;
 use keygo_api::{ApiError, ErrorCode};
 
-use super::transport::NetworkError;
+use super::transport::{HttpResponse, NetworkError};
 
 pub type SyncResult<T> = Result<T, SyncError>;
 
@@ -22,7 +22,7 @@ pub enum SyncError {
     #[error("signed out")]
     SignedOut { reason: Option<RevokeReason> },
     #[error("rate limited")]
-    RateLimited,
+    RateLimited { retry_after_secs: Option<u32> },
     #[error("vault locked")]
     VaultLocked,
     /// The account signed in to holds a different ARK than the unlocked local vault.
@@ -57,11 +57,14 @@ impl SyncError {
 }
 
 /// `session_revoked` and `refresh_expired` never reach this: they end the session first.
-pub(super) fn from_response(status: u16, body: &[u8]) -> SyncError {
-    let Ok(error) = serde_json::from_slice::<ApiError>(body) else {
+pub(super) fn from_response(response: &HttpResponse) -> SyncError {
+    let Ok(error) = serde_json::from_slice::<ApiError>(&response.body) else {
         return SyncError::UnexpectedStatus {
-            status,
-            message: String::from_utf8_lossy(body).chars().take(200).collect(),
+            status: response.status,
+            message: String::from_utf8_lossy(&response.body)
+                .chars()
+                .take(200)
+                .collect(),
         };
     };
 
@@ -72,12 +75,22 @@ pub(super) fn from_response(status: u16, body: &[u8]) -> SyncError {
         ErrorCode::InviteRequired => SyncError::InviteRequired,
         ErrorCode::InviteInvalid => SyncError::InviteInvalid,
         ErrorCode::FreshAuthRequired => SyncError::FreshAuthRequired,
-        ErrorCode::RateLimited => SyncError::RateLimited,
+        ErrorCode::RateLimited => SyncError::RateLimited {
+            retry_after_secs: retry_after_secs(response),
+        },
         code => SyncError::Server {
             code: wire_name(code),
             message: error.message,
         },
     }
+}
+
+fn retry_after_secs(response: &HttpResponse) -> Option<u32> {
+    response
+        .header_value("retry-after")?
+        .parse()
+        .ok()
+        .filter(|secs| *secs > 0)
 }
 
 fn wire_name(code: ErrorCode) -> String {

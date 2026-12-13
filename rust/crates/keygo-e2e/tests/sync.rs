@@ -596,3 +596,32 @@ async fn unknown_username_is_invalid_credentials(db: PgPool) {
 
     assert_eq!(error, SyncError::InvalidCredentials);
 }
+
+#[sqlx::test(migrations = "../keygo-server/migrations")]
+async fn rate_limit_tells_the_client_when_to_try_again(db: PgPool) {
+    let (client, _, _) = signed_out(&db);
+    let (ark_session, user_id) = local_account();
+    let attempt = || {
+        client.register(
+            &ark_session,
+            user_id,
+            "admin".into(),
+            password(),
+            None,
+            testing::device_info(),
+        )
+    };
+    for _ in 0..10 {
+        assert_eq!(attempt().await.unwrap_err(), SyncError::InvalidUsername);
+    }
+
+    let error = attempt().await.unwrap_err();
+
+    let SyncError::RateLimited {
+        retry_after_secs: Some(secs),
+    } = error
+    else {
+        panic!("{error:?}");
+    };
+    assert!((300..=360).contains(&secs), "{secs}");
+}

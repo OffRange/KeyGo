@@ -33,7 +33,7 @@ pub enum SyncError {
     #[error("signed out")]
     SignedOut { reason: Option<String> },
     #[error("rate limited")]
-    RateLimited,
+    RateLimited { retry_after_secs: Option<u32> },
     #[error("vault locked")]
     VaultLocked,
     /// The account signed in to holds a different ARK than the unlocked local vault.
@@ -70,7 +70,9 @@ impl From<CoreSyncError> for SyncError {
             CoreSyncError::SignedOut { reason } => Self::SignedOut {
                 reason: reason.map(|r| r.as_str().to_owned()),
             },
-            CoreSyncError::RateLimited => Self::RateLimited,
+            CoreSyncError::RateLimited { retry_after_secs } => {
+                Self::RateLimited { retry_after_secs }
+            }
             CoreSyncError::VaultLocked => Self::VaultLocked,
             CoreSyncError::AccountMismatch => Self::AccountMismatch,
             CoreSyncError::Network(kind) => Self::Network { kind },
