@@ -89,4 +89,7 @@ networks:
     ipam:
       config:
         - subnet: *proxy-subnet
-  web: { }
+  # Without IPv6 here, Docker hands Caddy every IPv6 connection from the bridge's gateway address, and
+  # all IPv6 clients share one rate limit.
+  web:
+    enable_ipv6: true
