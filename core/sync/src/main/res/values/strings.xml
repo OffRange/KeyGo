@@ -13,6 +13,14 @@
     <string name="sync_error_unavailable">The server is up, but KeyGo isn\'t responding. Try again later.</string>
     <string name="sync_error_server">The server ran into a problem. Try again later.</string>
     <string name="sync_error_rate_limited">Too many attempts. Wait a moment, then try again.</string>
+    <plurals name="sync_error_rate_limited_seconds">
+        <item quantity="one">Too many attempts. Try again in %1$d second.</item>
+        <item quantity="other">Too many attempts. Try again in %1$d seconds.</item>
+    </plurals>
+    <plurals name="sync_error_rate_limited_minutes">
+        <item quantity="one">Too many attempts. Try again in %1$d minute.</item>
+        <item quantity="other">Too many attempts. Try again in %1$d minutes.</item>
+    </plurals>
     <string name="sync_error_username_taken">This username is taken. Pick another one.</string>
     <string name="sync_error_username_rejected">This server doesn\'t accept this username.</string>
     <string name="sync_error_invite_invalid">This invite code isn\'t valid or was already used.</string>

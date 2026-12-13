@@ -4,7 +4,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import de.davis.keygo.core.sync.presentation.messageRes
+import de.davis.keygo.core.sync.presentation.message
 import de.davis.keygo.core.util.domain.model.snackbar.SnackbarMessage
 import de.davis.keygo.core.util.presentation.ObserveAsEvents
 import de.davis.keygo.core.util.presentation.UIText.Companion.ResourceString
@@ -27,7 +27,7 @@ internal fun DevicesScreen(navigateUp: () -> Unit) {
             )
 
             is DevicesEvent.RemoveFailed -> snackbarManager.sendMessage(
-                SnackbarMessage(message = ResourceString(event.error.messageRes)),
+                SnackbarMessage(message = event.error.message),
             )
         }
     }

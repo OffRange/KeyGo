@@ -6,7 +6,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import de.davis.keygo.core.sync.domain.model.NetworkFailure
 import de.davis.keygo.core.sync.domain.model.SyncError
-import de.davis.keygo.core.sync.presentation.messageRes
+import de.davis.keygo.core.sync.presentation.message
+import de.davis.keygo.core.util.presentation.asString
 import de.davis.keygo.feature.account.R
 import de.davis.keygo.feature.account.domain.model.InviteError
 import de.davis.keygo.rust.invite.InviteLinkError
@@ -37,7 +38,7 @@ private fun InviteError.message(): String = when (this) {
     is InviteError.Invalid -> stringResource(error.messageRes)
     is InviteError.Unreachable -> stringResource(
         R.string.invite_scan_error_unreachable,
-        stringResource(error.messageRes),
+        error.message.asString(),
     )
 }
 

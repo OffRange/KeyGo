@@ -40,7 +40,8 @@ import androidx.compose.ui.tooling.preview.PreviewParameter
 import androidx.compose.ui.tooling.preview.PreviewParameterProvider
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import de.davis.keygo.core.sync.presentation.messageRes
+import de.davis.keygo.core.sync.presentation.message
+import de.davis.keygo.core.util.presentation.asString
 import de.davis.keygo.feature.account.R
 import de.davis.keygo.feature.account.presentation.setup.components.AccountSetupScaffold
 import de.davis.keygo.feature.account.presentation.setup.model.ChooseUsernameState
@@ -97,11 +98,11 @@ internal fun ChooseUsernameContent(
                 },
                 supportingText = {
                     Text(
-                        text = stringResource(
-                            state.inviteError?.messageRes
-                                ?: if (state.inviteEditable) R.string.invite_code_helper
+                        text = state.inviteError?.message?.asString()
+                            ?: stringResource(
+                                if (state.inviteEditable) R.string.invite_code_helper
                                 else R.string.invite_code_from_link_helper,
-                        ),
+                            ),
                     )
                 },
                 isError = state.inviteError != null,
@@ -195,7 +196,7 @@ private val UsernameCheck.message: String?
     @Composable
     get() = when (this) {
         is UsernameCheck.Invalid -> error.message
-        is UsernameCheck.Rejected -> stringResource(error.messageRes)
+        is UsernameCheck.Rejected -> error.message.asString()
         UsernameCheck.Idle,
         is UsernameCheck.Valid -> null
     }

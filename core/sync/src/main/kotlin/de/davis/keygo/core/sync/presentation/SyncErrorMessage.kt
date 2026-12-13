@@ -3,29 +3,50 @@ package de.davis.keygo.core.sync.presentation
 import de.davis.keygo.core.sync.R
 import de.davis.keygo.core.sync.domain.model.NetworkFailure
 import de.davis.keygo.core.sync.domain.model.SyncError
+import de.davis.keygo.core.util.presentation.UIText
+import de.davis.keygo.core.util.presentation.UIText.Companion.PluralsString
+import de.davis.keygo.core.util.presentation.UIText.Companion.ResourceString
+import kotlin.math.ceil
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.minutes
+import kotlin.time.DurationUnit
 
-val SyncError.messageRes: Int
+val SyncError.message: UIText
     get() = when (this) {
-        is SyncError.Network -> kind.messageRes
-        is SyncError.InvalidResponse -> R.string.sync_error_not_keygo
-        is SyncError.UnexpectedStatus -> statusMessageRes(status)
-        is SyncError.Server -> R.string.sync_error_server
-        is SyncError.InvalidUrl -> R.string.sync_error_invalid_address
-        SyncError.RateLimited -> R.string.sync_error_rate_limited
-        SyncError.UsernameTaken -> R.string.sync_error_username_taken
-        SyncError.InvalidUsername -> R.string.sync_error_username_rejected
-        SyncError.InviteInvalid -> R.string.sync_error_invite_invalid
-        SyncError.InviteRequired -> R.string.sync_error_invite_required
-        SyncError.InvalidCredentials -> R.string.sync_error_invalid_credentials
-        is SyncError.SignedOut -> R.string.sync_error_signed_out
+        is SyncError.Network -> ResourceString(kind.messageRes)
+        is SyncError.InvalidResponse -> ResourceString(R.string.sync_error_not_keygo)
+        is SyncError.UnexpectedStatus -> ResourceString(statusMessageRes(status))
+        is SyncError.Server -> ResourceString(R.string.sync_error_server)
+        is SyncError.InvalidUrl -> ResourceString(R.string.sync_error_invalid_address)
+        is SyncError.RateLimited -> rateLimitedMessage(retryAfter)
+        SyncError.UsernameTaken -> ResourceString(R.string.sync_error_username_taken)
+        SyncError.InvalidUsername -> ResourceString(R.string.sync_error_username_rejected)
+        SyncError.InviteInvalid -> ResourceString(R.string.sync_error_invite_invalid)
+        SyncError.InviteRequired -> ResourceString(R.string.sync_error_invite_required)
+        SyncError.InvalidCredentials -> ResourceString(R.string.sync_error_invalid_credentials)
+        is SyncError.SignedOut -> ResourceString(R.string.sync_error_signed_out)
         SyncError.FreshAuthRequired,
         SyncError.StepUpCancelled,
-            -> R.string.sync_error_fresh_auth_required
-        SyncError.AccountMismatch -> R.string.sync_error_account_mismatch
-        SyncError.VaultLocked -> R.string.sync_error_vault_locked
+            -> ResourceString(R.string.sync_error_fresh_auth_required)
+
+        SyncError.AccountMismatch -> ResourceString(R.string.sync_error_account_mismatch)
+        SyncError.VaultLocked -> ResourceString(R.string.sync_error_vault_locked)
         // A broken keystore must not read as a typo in the address.
-        is SyncError.Internal -> R.string.sync_error_unknown
+        is SyncError.Internal -> ResourceString(R.string.sync_error_unknown)
     }
+
+private fun rateLimitedMessage(retryAfter: Duration?): UIText {
+    if (retryAfter == null) return ResourceString(R.string.sync_error_rate_limited)
+
+    if (retryAfter < 1.minutes) {
+        val seconds = retryAfter.inWholeSeconds.toInt()
+        return PluralsString(R.plurals.sync_error_rate_limited_seconds, seconds, seconds)
+    }
+
+    // Rounded up: trying again a minute early would only be refused again.
+    val minutes = ceil(retryAfter.toDouble(DurationUnit.MINUTES)).toInt()
+    return PluralsString(R.plurals.sync_error_rate_limited_minutes, minutes, minutes)
+}
 
 private val NetworkFailure.messageRes: Int
     get() = when (this) {

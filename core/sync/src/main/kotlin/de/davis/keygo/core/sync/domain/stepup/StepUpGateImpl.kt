@@ -111,7 +111,7 @@ internal class StepUpGateImpl(
 
     private fun SyncError.isRetryable() =
         this == SyncError.InvalidCredentials ||
-                this == SyncError.RateLimited ||
+                this is SyncError.RateLimited ||
                 this is SyncError.Network
 
     private fun Result<*, SyncError>.needsFreshAuth() =

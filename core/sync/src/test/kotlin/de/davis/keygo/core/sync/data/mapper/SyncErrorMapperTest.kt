@@ -6,6 +6,7 @@ import de.davisalessandro.keygo.rust.NetworkException
 import de.davisalessandro.keygo.rust.SyncException
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.time.Duration.Companion.seconds
 
 class SyncErrorMapperTest {
 
@@ -44,6 +45,18 @@ class SyncErrorMapperTest {
         assertEquals(
             SyncError.InvalidResponse("not json"),
             SyncException.InvalidResponse("not json").toSyncError(),
+        )
+    }
+
+    @Test
+    fun rate_limit_keeps_its_wait() {
+        assertEquals(
+            SyncError.RateLimited(90.seconds),
+            SyncException.RateLimited(90u).toSyncError(),
+        )
+        assertEquals(
+            SyncError.RateLimited(retryAfter = null),
+            SyncException.RateLimited(null).toSyncError(),
         )
     }
 

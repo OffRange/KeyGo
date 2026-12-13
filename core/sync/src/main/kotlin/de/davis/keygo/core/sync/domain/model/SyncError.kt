@@ -1,5 +1,7 @@
 package de.davis.keygo.core.sync.domain.model
 
+import kotlin.time.Duration
+
 sealed interface SyncError {
 
     data object AccountMismatch : SyncError
@@ -15,7 +17,7 @@ sealed interface SyncError {
     data object InviteInvalid : SyncError
     data object InviteRequired : SyncError
     data class Network(val kind: NetworkFailure) : SyncError
-    data object RateLimited : SyncError
+    data class RateLimited(val retryAfter: Duration?) : SyncError
 
     /** KeyGo answered with one of its own error codes; [code] is the wire name. */
     data class Server(val code: String, val reason: String) : SyncError
@@ -26,6 +28,7 @@ sealed interface SyncError {
     /** A non-KeyGo error body with this HTTP [status]: a reverse proxy, a redirect, a foreign server. */
     data class UnexpectedStatus(val status: Int, val reason: String) : SyncError
     data class SignedOut(val reason: String?) : SyncError
+
     /** The user dismissed the step-up prompt; callers show nothing. */
     data object StepUpCancelled : SyncError
     data object UsernameTaken : SyncError

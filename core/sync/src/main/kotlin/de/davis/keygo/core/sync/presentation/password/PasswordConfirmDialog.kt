@@ -33,8 +33,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogProperties
 import de.davis.keygo.core.sync.R
 import de.davis.keygo.core.sync.domain.model.SyncError
-import de.davis.keygo.core.sync.presentation.messageRes
+import de.davis.keygo.core.sync.presentation.message
 import de.davis.keygo.core.ui.components.VisibilityButton
+import de.davis.keygo.core.util.presentation.asString
 
 @Composable
 fun PasswordConfirmDialog(
@@ -97,7 +98,7 @@ fun PasswordConfirmDialog(
 
                 error?.let {
                     Text(
-                        text = stringResource(it.messageRes),
+                        text = it.message.asString(),
                         color = MaterialTheme.colorScheme.error,
                     )
                 }

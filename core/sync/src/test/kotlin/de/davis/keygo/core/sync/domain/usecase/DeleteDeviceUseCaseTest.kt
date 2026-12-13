@@ -39,11 +39,12 @@ class DeleteDeviceUseCaseTest {
 
     @Test
     fun `a failed removal is returned as is`() = runTest {
-        syncRepository.deleteDeviceResults = listOf(Result.Failure(SyncError.RateLimited))
+        val failure = Result.Failure<Unit, SyncError>(SyncError.RateLimited(retryAfter = null))
+        syncRepository.deleteDeviceResults = listOf(failure)
 
         val result = deleteDevice(UUID.randomUUID())
 
-        assertEquals(Result.Failure(SyncError.RateLimited), result)
+        assertEquals(failure, result)
         assertEquals(emptyList(), syncRepository.deletedDevices)
     }
 }

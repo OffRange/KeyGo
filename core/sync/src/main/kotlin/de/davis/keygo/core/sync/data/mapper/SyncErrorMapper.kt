@@ -4,6 +4,7 @@ import de.davis.keygo.core.sync.domain.model.NetworkFailure
 import de.davis.keygo.core.sync.domain.model.SyncError
 import de.davisalessandro.keygo.rust.NetworkException
 import de.davisalessandro.keygo.rust.SyncException
+import kotlin.time.Duration.Companion.seconds
 
 internal fun SyncException.toSyncError() = when (this) {
     is SyncException.AccountMismatch -> SyncError.AccountMismatch
@@ -15,7 +16,7 @@ internal fun SyncException.toSyncError() = when (this) {
     is SyncException.InviteInvalid -> SyncError.InviteInvalid
     is SyncException.InviteRequired -> SyncError.InviteRequired
     is SyncException.Network -> SyncError.Network(kind.toDomain())
-    is SyncException.RateLimited -> SyncError.RateLimited
+    is SyncException.RateLimited -> SyncError.RateLimited(retryAfterSecs?.toLong()?.seconds)
     is SyncException.Server -> SyncError.Server(code, reason)
     is SyncException.InvalidResponse -> SyncError.InvalidResponse(reason)
     is SyncException.UnexpectedStatus -> SyncError.UnexpectedStatus(status.toInt(), reason)

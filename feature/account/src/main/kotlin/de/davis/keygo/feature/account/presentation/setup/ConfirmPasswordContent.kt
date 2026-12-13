@@ -15,9 +15,10 @@ import androidx.compose.ui.tooling.preview.PreviewParameter
 import androidx.compose.ui.tooling.preview.PreviewParameterProvider
 import de.davis.keygo.core.sync.domain.model.NetworkFailure
 import de.davis.keygo.core.sync.domain.model.SyncError
-import de.davis.keygo.core.sync.presentation.messageRes
+import de.davis.keygo.core.sync.presentation.message
 import de.davis.keygo.core.ui.model.UiFieldError
 import de.davis.keygo.core.ui.model.error
+import de.davis.keygo.core.util.presentation.asString
 import de.davis.keygo.feature.account.R
 import de.davis.keygo.feature.account.presentation.setup.components.AccountSetupScaffold
 import de.davis.keygo.feature.account.presentation.setup.components.SetupPasswordField
@@ -48,7 +49,7 @@ internal fun ConfirmPasswordContent(
                 }
 
                 is PasswordCheck.RegisterFailed -> {
-                    { Text(text = stringResource(check.error.messageRes)) }
+                    { Text(text = check.error.message.asString()) }
                 }
 
                 PasswordCheck.Idle,

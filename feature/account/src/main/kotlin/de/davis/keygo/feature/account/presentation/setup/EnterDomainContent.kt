@@ -46,9 +46,10 @@ import androidx.compose.ui.tooling.preview.PreviewParameterProvider
 import androidx.compose.ui.unit.dp
 import de.davis.keygo.core.sync.domain.model.NetworkFailure
 import de.davis.keygo.core.sync.domain.model.SyncError
-import de.davis.keygo.core.sync.presentation.messageRes
+import de.davis.keygo.core.sync.presentation.message
 import de.davis.keygo.core.ui.components.IconBadge
 import de.davis.keygo.core.ui.text.transformation.rememberSchemeStrippingTransformation
+import de.davis.keygo.core.util.presentation.asString
 import de.davis.keygo.feature.account.R
 import de.davis.keygo.feature.account.presentation.setup.components.AccountSetupScaffold
 import de.davis.keygo.feature.account.presentation.setup.model.ConnectServerUiEvent
@@ -216,7 +217,7 @@ private object WhitespaceStrippingTransformation : InputTransformation {
 private val ServerCheck.message: String?
     @Composable
     get() = when (this) {
-        is ServerCheck.Failed -> stringResource(error.messageRes)
+        is ServerCheck.Failed -> error.message.asString()
         ServerCheck.InvalidAddress -> stringResource(SyncR.string.sync_error_invalid_address)
         ServerCheck.NotAnOrigin -> stringResource(R.string.connect_server_address_not_an_origin)
         ServerCheck.Idle,

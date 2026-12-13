@@ -29,7 +29,8 @@ import androidx.compose.ui.tooling.preview.PreviewParameterProvider
 import androidx.compose.ui.unit.dp
 import de.davis.keygo.core.sync.domain.model.NetworkFailure
 import de.davis.keygo.core.sync.domain.model.SyncError
-import de.davis.keygo.core.sync.presentation.messageRes
+import de.davis.keygo.core.sync.presentation.message
+import de.davis.keygo.core.util.presentation.asString
 import de.davis.keygo.feature.account.R
 import de.davis.keygo.feature.account.presentation.setup.components.AccountSetupScaffold
 import de.davis.keygo.feature.account.presentation.setup.components.SetupPasswordField
@@ -78,7 +79,7 @@ internal fun SignInContent(
             enabled = !checking,
             isError = error != null,
             supportingText = error?.let {
-                { Text(text = stringResource(it.messageRes)) }
+                { Text(text = it.message.asString()) }
             },
             imeAction = ImeAction.Done,
         )

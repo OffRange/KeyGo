@@ -115,7 +115,7 @@ class StepUpViewModelTest {
         prompter.prompt.value = StepUpPrompt()
         viewModel.password.setTextAndPlaceCursorAtEnd("hunter2")
 
-        prompter.prompt.value = StepUpPrompt(error = SyncError.RateLimited)
+        prompter.prompt.value = StepUpPrompt(error = SyncError.RateLimited(retryAfter = null))
 
         assertEquals("hunter2", viewModel.password.text.toString())
     }
