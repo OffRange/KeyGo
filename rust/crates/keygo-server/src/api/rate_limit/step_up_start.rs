@@ -1,10 +1,10 @@
 use super::limiter::{DAY, MINUTE, per};
 use super::{Limiter, RateLimited};
-use crate::domain::UserId;
+use crate::domain::SessionId;
 
 pub struct StepUpStartLimit {
-    short: Limiter<UserId>,
-    daily: Limiter<UserId>,
+    short: Limiter<SessionId>,
+    daily: Limiter<SessionId>,
 }
 
 impl Default for StepUpStartLimit {
@@ -17,9 +17,9 @@ impl Default for StepUpStartLimit {
 }
 
 impl StepUpStartLimit {
-    pub fn check(&self, user_id: UserId) -> Result<(), RateLimited> {
-        self.short.check(&user_id)?;
-        self.daily.check(&user_id)
+    pub fn check(&self, session_id: SessionId) -> Result<(), RateLimited> {
+        self.short.check(&session_id)?;
+        self.daily.check(&session_id)
     }
 
     pub(super) fn sweep(&self) {
@@ -35,21 +35,21 @@ mod tests {
     #[test]
     fn short_limit_allows_five_at_once() {
         let limit = StepUpStartLimit::default();
-        let user_id = UserId::random();
+        let session_id = SessionId::random();
 
-        let allowed = std::iter::from_fn(|| limit.check(user_id).ok()).count();
+        let allowed = std::iter::from_fn(|| limit.check(session_id).ok()).count();
 
         assert_eq!(allowed, 5);
-        assert!(limit.check(UserId::random()).is_ok());
+        assert!(limit.check(SessionId::random()).is_ok());
     }
 
     #[test]
     fn daily_limit_applies_with_short_quota_left() {
         let limit = StepUpStartLimit::default();
-        let user_id = UserId::random();
+        let session_id = SessionId::random();
 
-        assert_eq!(limit.daily.exhaust(&user_id), 20);
+        assert_eq!(limit.daily.exhaust(&session_id), 20);
 
-        assert!(limit.check(user_id).is_err());
+        assert!(limit.check(session_id).is_err());
     }
 }

@@ -36,11 +36,11 @@ async fn start(
     authenticated: Authenticated,
     Json(request): Json<StartRequest>,
 ) -> ServerResult<Json<StartResponse>> {
-    let user_id = authenticated.claims().user_id();
-    state.rate_limits.step_up_start.check(user_id)?;
+    let claims = authenticated.claims();
+    state.rate_limits.step_up_start.check(claims.session_id())?;
 
     let input = StartStepUp {
-        user_id,
+        user_id: claims.user_id(),
         credential_request: request.credential_request,
     };
 
@@ -371,5 +371,28 @@ mod tests {
         assert_eq!(status, StatusCode::TOO_MANY_REQUESTS);
         assert_eq!(body["code"], "rate_limited");
         assert_eq!(state.step_up_states.count(), 5);
+    }
+
+    #[sqlx::test]
+    async fn one_session_cannot_block_step_up_on_another_device(db: PgPool) {
+        let stolen = prover();
+        let (state, issued) = signed_in(&db, &stolen).await;
+        let token = issued.access_token.expose();
+        for _ in 0..5 {
+            start_over_http(&state, &stolen, token).await;
+        }
+        let (status, _) = post_with_token(&state, &stolen, START, token, start_body().1).await;
+        assert_eq!(status, StatusCode::TOO_MANY_REQUESTS);
+
+        let claims = state.token_issuer.verify(token).unwrap();
+        let device_id = DeviceId::random();
+        let mut conn = db.acquire().await.unwrap();
+        devices::insert(&mut conn, device_id, claims.user_id(), &device_info())
+            .await
+            .unwrap();
+        let owner = prover();
+        let issued = issue_session(&db, claims.user_id(), device_id, owner.jkt()).await;
+
+        start_over_http(&state, &owner, issued.access_token.expose()).await;
     }
 }
