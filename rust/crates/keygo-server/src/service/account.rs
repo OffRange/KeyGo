@@ -1,10 +1,21 @@
 use crate::db::users;
+use crate::domain::opaque_identifier;
 use keygo_core::UserId;
+use keygo_opaque::server::{self, ServerSetup};
+use keygo_opaque::{OpaqueError, RegistrationRequest, RegistrationResponse};
 use sqlx::PgPool;
 
 pub async fn delete(db: &PgPool, user_id: UserId) -> sqlx::Result<()> {
     let mut conn = db.acquire().await?;
     users::delete(&mut conn, user_id).await
+}
+
+pub fn start_password_change(
+    setup: &ServerSetup,
+    user_id: UserId,
+    registration_request: RegistrationRequest,
+) -> Result<RegistrationResponse, OpaqueError> {
+    server::registration_start(setup, registration_request, opaque_identifier(&user_id))
 }
 
 #[cfg(test)]

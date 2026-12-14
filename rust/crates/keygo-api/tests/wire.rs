@@ -1,6 +1,7 @@
 //! Wire identity: every JSON shape the API exchanges, written out by hand.
 //! A failure here means a field name or shape changed, which breaks deployed clients.
 
+use keygo_api::account::{PasswordStartRequest, PasswordStartResponse};
 use keygo_api::auth::handshake;
 use keygo_api::auth::login;
 use keygo_api::auth::register;
@@ -309,6 +310,28 @@ fn step_up_finish_response() {
             auth_time: 1_700_000_000,
         },
         json!({"access_token": "a.b.c", "access_expires_in": 900, "auth_time": 1_700_000_000u64}),
+    );
+}
+
+#[test]
+fn password_start_request() {
+    let m = messages();
+    pin(
+        &PasswordStartRequest {
+            registration_request: m.registration_request.0,
+        },
+        json!({"registration_request": m.registration_request.1}),
+    );
+}
+
+#[test]
+fn password_start_response() {
+    let m = messages();
+    pin(
+        &PasswordStartResponse {
+            registration_response: m.registration_response.0,
+        },
+        json!({"registration_response": m.registration_response.1}),
     );
 }
 

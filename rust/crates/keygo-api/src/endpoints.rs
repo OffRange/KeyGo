@@ -1,5 +1,5 @@
 use crate::endpoint::{Auth, Endpoint, Method};
-use crate::{auth, devices, meta};
+use crate::{account, auth, devices, meta};
 use keygo_core::DeviceId;
 use std::borrow::Cow;
 use uuid::Uuid;
@@ -45,6 +45,8 @@ endpoints! {
     Logout: Post "/api/v1/auth/logout", AccessToken, () => ();
     ListDevices: Get "/api/v1/devices", AccessToken, () => devices::Devices;
     DeleteAccount: Delete "/api/v1/account", AccessToken, () => ();
+    PasswordStart: Post "/api/v1/account/password/start", AccessToken,
+        account::PasswordStartRequest => account::PasswordStartResponse;
 }
 
 pub struct DeleteDevice {
