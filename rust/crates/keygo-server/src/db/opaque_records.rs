@@ -23,6 +23,25 @@ pub async fn insert(
     Ok(())
 }
 
+pub async fn update(
+    conn: &mut PgConnection,
+    user_id: UserId,
+    file: &PasswordFile,
+) -> sqlx::Result<bool> {
+    let record = file.to_bytes();
+    let result = sqlx::query!(
+        "update opaque_records set suite = $2, record = $3, updated_at = now()
+         where user_id = $1",
+        user_id.as_uuid(),
+        SUITE_ID,
+        record.as_slice(),
+    )
+    .execute(conn)
+    .await?;
+
+    Ok(result.rows_affected() == 1)
+}
+
 pub struct Record {
     pub user_id: UserId,
     pub file: PasswordFile,
@@ -253,5 +272,32 @@ mod tests {
             .unwrap();
 
         assert!(matches!(err, sqlx::Error::Decode(_)));
+    }
+
+    #[sqlx::test]
+    async fn update_replaces_only_the_users_record(db: PgPool) {
+        let ada = insert_user(&db, "ada").await;
+        let bob = insert_user(&db, "bob").await;
+        let (old, new, bobs) = (password_file(ada), password_file(ada), password_file(bob));
+        let mut conn = db.acquire().await.unwrap();
+        insert(&mut conn, ada, &old).await.unwrap();
+        insert(&mut conn, bob, &bobs).await.unwrap();
+
+        assert!(update(&mut conn, ada, &new).await.unwrap());
+
+        let found = find_by_user_id(&mut conn, ada).await.unwrap().unwrap();
+        assert_eq!(*found.to_bytes(), *new.to_bytes());
+        let found = find_by_user_id(&mut conn, bob).await.unwrap().unwrap();
+        assert_eq!(*found.to_bytes(), *bobs.to_bytes());
+    }
+
+    #[sqlx::test]
+    async fn update_without_a_record_changes_nothing(db: PgPool) {
+        let user_id = insert_user(&db, "ada").await;
+        let mut conn = db.acquire().await.unwrap();
+
+        let file = password_file(user_id);
+        assert!(!update(&mut conn, user_id, &file).await.unwrap());
+        assert_eq!(crate::testing::count(&db, "opaque_records").await, 0);
     }
 }

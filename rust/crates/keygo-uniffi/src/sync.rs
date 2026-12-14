@@ -29,7 +29,6 @@ pub enum SyncError {
     InviteInvalid,
     #[error("fresh authentication required")]
     FreshAuthRequired,
-    /// `reason` is the wire value: `replaced`, `reuse_detected` or `logout`.
     #[error("signed out")]
     SignedOut { reason: Option<String> },
     #[error("rate limited")]

@@ -1,0 +1,16 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "update sessions s\n         set revoked_at = now(), revoke_reason = $1\n         from devices d\n         where d.id = s.device_id and d.user_id = $2 and s.id <> $3 and s.revoked_at is null",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Uuid",
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "342d4af92938917756aa312791e7fdc3ddf420334240ffecc1be1943ba9ca54e"
+}

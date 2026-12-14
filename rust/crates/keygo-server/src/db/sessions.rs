@@ -1,5 +1,5 @@
 use crate::db::revoke_reason;
-use crate::domain::{DeviceId, RevokeReason, SessionId};
+use crate::domain::{DeviceId, RevokeReason, SessionId, UserId};
 use sqlx::PgConnection;
 use std::time::Duration;
 
@@ -72,6 +72,27 @@ pub async fn revoke(
          where id = $2 and revoked_at is null",
         reason.as_str(),
         id.as_uuid(),
+    )
+    .execute(conn)
+    .await?;
+
+    Ok(())
+}
+
+pub async fn revoke_others(
+    conn: &mut PgConnection,
+    user_id: UserId,
+    keep: SessionId,
+    reason: RevokeReason,
+) -> sqlx::Result<()> {
+    sqlx::query!(
+        "update sessions s
+         set revoked_at = now(), revoke_reason = $1
+         from devices d
+         where d.id = s.device_id and d.user_id = $2 and s.id <> $3 and s.revoked_at is null",
+        reason.as_str(),
+        user_id.as_uuid(),
+        keep.as_uuid(),
     )
     .execute(conn)
     .await?;

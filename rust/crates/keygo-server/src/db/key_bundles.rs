@@ -1,6 +1,6 @@
 use super::corrupt;
 use crate::domain::{KeyBundle, UserId, check_wrapped_ark};
-use keygo_core::Sealed;
+use keygo_core::{AccountRootKey, Sealed};
 use sqlx::PgConnection;
 
 pub async fn insert(
@@ -16,6 +16,22 @@ pub async fn insert(
     .execute(conn)
     .await?;
     Ok(())
+}
+
+pub async fn update_wrapped_ark(
+    conn: &mut PgConnection,
+    user_id: UserId,
+    wrapped_ark: &Sealed<AccountRootKey>,
+) -> sqlx::Result<bool> {
+    let result = sqlx::query!(
+        "update key_bundles set wrapped_ark = $2, updated_at = now() where user_id = $1",
+        user_id.as_uuid(),
+        wrapped_ark.to_bytes(),
+    )
+    .execute(conn)
+    .await?;
+
+    Ok(result.rows_affected() == 1)
 }
 
 pub async fn find(conn: &mut PgConnection, user_id: UserId) -> sqlx::Result<Option<KeyBundle>> {
@@ -41,7 +57,6 @@ mod tests {
     use super::*;
     use crate::db::users;
     use crate::testing::{WRAPPED_ARK, count, key_bundle, username};
-    use keygo_core::AccountRootKey;
     use sqlx::PgPool;
 
     async fn insert_user(db: &PgPool, name: &str) -> UserId {
@@ -189,5 +204,22 @@ mod tests {
 
             assert!(matches!(err, sqlx::Error::Decode(_)), "{len} B");
         }
+    }
+
+    #[sqlx::test]
+    async fn update_replaces_only_the_users_wrapped_ark(db: PgPool) {
+        let ada = insert_user(&db, "ada").await;
+        let bob = insert_user(&db, "bob").await;
+        let mut conn = db.acquire().await.unwrap();
+        insert(&mut conn, ada, &key_bundle()).await.unwrap();
+        insert(&mut conn, bob, &key_bundle()).await.unwrap();
+        let new = Sealed::from_bytes(&[9; 60]).unwrap();
+
+        assert!(update_wrapped_ark(&mut conn, ada, &new).await.unwrap());
+
+        let found = find(&mut conn, ada).await.unwrap().unwrap();
+        assert_eq!(found.wrapped_ark.to_bytes(), [9; 60]);
+        let found = find(&mut conn, bob).await.unwrap().unwrap();
+        assert_eq!(found.wrapped_ark.to_bytes(), WRAPPED_ARK);
     }
 }

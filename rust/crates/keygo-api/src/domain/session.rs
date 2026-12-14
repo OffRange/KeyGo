@@ -13,6 +13,7 @@ string_enum! {
         Replaced => "replaced",
         ReuseDetected => "reuse_detected",
         Logout => "logout",
+        PasswordChanged => "password_changed",
     }
 }
 

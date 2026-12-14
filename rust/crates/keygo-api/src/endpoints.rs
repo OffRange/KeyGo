@@ -47,6 +47,8 @@ endpoints! {
     DeleteAccount: Delete "/api/v1/account", AccessToken, () => ();
     PasswordStart: Post "/api/v1/account/password/start", AccessToken,
         account::PasswordStartRequest => account::PasswordStartResponse;
+    PasswordFinish: Post "/api/v1/account/password/finish", AccessToken,
+        account::PasswordFinishRequest => ();
 }
 
 pub struct DeleteDevice {

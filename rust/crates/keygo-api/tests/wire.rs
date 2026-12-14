@@ -1,7 +1,7 @@
 //! Wire identity: every JSON shape the API exchanges, written out by hand.
 //! A failure here means a field name or shape changed, which breaks deployed clients.
 
-use keygo_api::account::{PasswordStartRequest, PasswordStartResponse};
+use keygo_api::account::{PasswordFinishRequest, PasswordStartRequest, PasswordStartResponse};
 use keygo_api::auth::handshake;
 use keygo_api::auth::login;
 use keygo_api::auth::register;
@@ -332,6 +332,21 @@ fn password_start_response() {
             registration_response: m.registration_response.0,
         },
         json!({"registration_response": m.registration_response.1}),
+    );
+}
+
+#[test]
+fn password_finish_request() {
+    let m = messages();
+    pin(
+        &PasswordFinishRequest {
+            registration_upload: m.registration_upload.0,
+            wrapped_ark: from(json!(wrapped_ark())),
+        },
+        json!({
+            "registration_upload": m.registration_upload.1,
+            "wrapped_ark": wrapped_ark(),
+        }),
     );
 }
 
