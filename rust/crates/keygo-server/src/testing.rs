@@ -8,7 +8,7 @@ use crate::domain::{
 use crate::service::login::{self, FinishLogin, StartLogin};
 use crate::service::registration::{self, FinishRegistration, Signup, StartRegistration};
 use crate::service::session::{self, Issued};
-use crate::service::{handshake, invite};
+use crate::service::{account, handshake, invite};
 use axum::body::Body;
 use axum::http::header::AUTHORIZATION;
 use axum::http::{HeaderMap, Method, Request, StatusCode};
@@ -99,6 +99,33 @@ pub async fn insert_device(db: &PgPool) -> (UserId, DeviceId) {
         .await
         .unwrap();
     (user_id, device_id)
+}
+pub async fn add_device(db: &PgPool, user_id: UserId) -> DeviceId {
+    let device_id = DeviceId::random();
+    let mut conn = db.acquire().await.unwrap();
+    devices::insert(&mut conn, device_id, user_id, &device_info())
+        .await
+        .unwrap();
+    device_id
+}
+pub async fn add_session(db: &PgPool, user_id: UserId) -> SessionId {
+    let device_id = add_device(db, user_id).await;
+    open_session(db, device_id).await
+}
+/// Registers `PASSWORD` again: a new record is enough, the server cannot tell the passwords apart.
+pub async fn change_password(
+    db: &PgPool,
+    setup: &ServerSetup,
+    user_id: UserId,
+    session_id: SessionId,
+) {
+    let (client, request) = ClientRegistration::start(PASSWORD).unwrap();
+    let response = account::start_password_change(setup, user_id, request).unwrap();
+    let upload = client.finish(PASSWORD, response).unwrap().upload;
+    let wrapped_ark = Sealed::from_bytes(&WRAPPED_ARK).unwrap();
+    account::finish_password_change(db, user_id, session_id, upload, wrapped_ark)
+        .await
+        .unwrap();
 }
 pub async fn insert_session(db: &PgPool) -> (DeviceId, SessionId) {
     let (_, device_id) = insert_device(db).await;

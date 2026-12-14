@@ -65,7 +65,6 @@ enum Aud {
     KeyGoApi,
 }
 
-// TODO: add `pwe` (password_epoch) once the epoch exists.
 #[derive(Serialize, Deserialize)]
 pub struct Claims {
     iss: String,

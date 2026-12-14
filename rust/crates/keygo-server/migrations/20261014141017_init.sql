@@ -57,10 +57,11 @@ create table invites
 
 create table opaque_records
 (
-    user_id    uuid primary key references users on delete cascade,
-    suite      text        not null,
-    record     bytea       not null,
-    updated_at timestamptz not null
+    user_id        uuid primary key references users on delete cascade,
+    suite          text        not null,
+    record         bytea       not null,
+    password_epoch integer     not null default 1, -- counts password changes, never leaves the server
+    updated_at     timestamptz not null
 );
 
 create unlogged table pending_registrations

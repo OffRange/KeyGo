@@ -70,9 +70,7 @@ pub async fn finish_password_change(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::db::devices;
-    use crate::domain::DeviceId;
-    use crate::testing::{WRAPPED_ARK, count, device_info, open_session, register};
+    use crate::testing::{JKT, WRAPPED_ARK, add_device, add_session, count, register};
     use keygo_opaque::client::ClientRegistration;
     use std::time::Duration;
 
@@ -125,15 +123,6 @@ mod tests {
 
         // `register` unwraps every step, so a taken name would panic here.
         register(&db, &setup, "ada").await;
-    }
-
-    async fn add_session(db: &PgPool, user_id: UserId) -> SessionId {
-        let device_id = DeviceId::random();
-        let mut conn = db.acquire().await.unwrap();
-        devices::insert(&mut conn, device_id, user_id, &device_info())
-            .await
-            .unwrap();
-        open_session(db, device_id).await
     }
 
     fn upload(setup: &ServerSetup, user_id: UserId) -> RegistrationUpload {
@@ -257,6 +246,38 @@ mod tests {
             ))),
         ));
         assert_eq!(stored(&db, ada).await, before);
+    }
+
+    #[sqlx::test]
+    async fn password_change_revokes_a_login_that_commits_first(db: PgPool) {
+        let setup = ServerSetup::generate();
+        let ada = register(&db, &setup, "ada").await;
+        let caller = add_session(&db, ada).await;
+        let login = add_device(&db, ada).await;
+
+        // Stands in for `login::finish`: holds the epoch while its session is not committed yet.
+        let mut tx = db.begin().await.unwrap();
+        opaque_records::lock_password_epoch(&mut tx, ada)
+            .await
+            .unwrap();
+        let session = SessionId::random();
+        sessions::insert(&mut tx, session, login, &JKT, 0, Duration::from_hours(1))
+            .await
+            .unwrap();
+        let upload = upload(&setup, ada);
+        let waiting = tokio::spawn({
+            let db = db.clone();
+            async move { finish_password_change(&db, ada, caller, upload, ark(&NEW_ARK)).await }
+        });
+        tokio::time::sleep(Duration::from_millis(300)).await;
+        assert!(!waiting.is_finished());
+        tx.commit().await.unwrap();
+
+        waiting.await.unwrap().unwrap();
+        assert!(matches!(
+            state_of(&db, session).await,
+            SessionState::Revoked(Some(RevokeReason::PasswordChanged)),
+        ));
     }
 
     #[sqlx::test]

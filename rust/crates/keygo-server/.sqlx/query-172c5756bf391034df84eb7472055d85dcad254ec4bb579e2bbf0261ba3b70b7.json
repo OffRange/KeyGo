@@ -1,0 +1,16 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "update opaque_records\n         set suite = $2, record = $3, password_epoch = password_epoch + 1, updated_at = now()\n         where user_id = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text",
+        "Bytea"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "172c5756bf391034df84eb7472055d85dcad254ec4bb579e2bbf0261ba3b70b7"
+}

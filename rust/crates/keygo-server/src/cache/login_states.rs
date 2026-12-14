@@ -7,27 +7,34 @@ use std::time::Duration;
 const TTL: Duration = Duration::from_mins(1);
 const MAX_ENTRIES: u64 = 10_000;
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Account {
+    pub user_id: UserId,
+    /// Read together with the record the login runs against.
+    pub password_epoch: i32,
+}
+
 #[derive(Clone)]
-pub struct Pending<U> {
-    pub user_id: U,
+pub struct Pending<A> {
+    pub account: A,
     pub state: ServerLogin,
 }
 
 /// Server halves of OPAQUE logins waiting for their `finish`. Sign-in and step-up each get their
 /// own store, so a `login_id` from one flow can never be finished through the other.
 #[derive(Clone)]
-pub struct LoginStore<U> {
-    states: Cache<LoginId, Pending<U>>,
+pub struct LoginStore<A> {
+    states: Cache<LoginId, Pending<A>>,
     ttl: Duration,
 }
 
-/// The user id is `None` on the fake path for an unknown username.
-pub type LoginStates = LoginStore<Option<UserId>>;
+/// The account is `None` on the fake path for an unknown username.
+pub type LoginStates = LoginStore<Option<Account>>;
 
 /// The user from the access token: step-up has no fake path.
-pub type StepUpStates = LoginStore<UserId>;
+pub type StepUpStates = LoginStore<Account>;
 
-impl<U: Clone + Send + Sync + 'static> LoginStore<U> {
+impl<A: Clone + Send + Sync + 'static> LoginStore<A> {
     pub fn new() -> Self {
         Self::with_ttl(TTL)
     }
@@ -46,11 +53,11 @@ impl<U: Clone + Send + Sync + 'static> LoginStore<U> {
         self.ttl
     }
 
-    pub fn insert(&self, key: LoginId, value: Pending<U>) {
+    pub fn insert(&self, key: LoginId, value: Pending<A>) {
         self.states.insert(key, value);
     }
 
-    pub fn take(&self, key: &LoginId) -> Option<Pending<U>> {
+    pub fn take(&self, key: &LoginId) -> Option<Pending<A>> {
         // Not `Cache::remove`: that returns an entry even after it expired, until maintenance drops
         // it. `and_compute_with` reads the entry the way `get` does, so it never sees an expired one,
         // and it runs calls on the same key one at a time, so a state can be taken only once.
@@ -80,12 +87,12 @@ mod tests {
     use keygo_opaque::client::ClientLogin;
     use keygo_opaque::server::ServerSetup;
 
-    fn pending() -> Pending<Option<UserId>> {
+    fn pending() -> Pending<Option<Account>> {
         let (_, request) = ClientLogin::start(b"password").unwrap();
         let (state, _) =
             ServerLogin::start(&ServerSetup::generate(), None, request, b"identifier").unwrap();
         Pending {
-            user_id: None,
+            account: None,
             state,
         }
     }

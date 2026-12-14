@@ -1,0 +1,28 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select password_epoch from opaque_records where user_id = $1 for share",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "password_epoch",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "opaque_records",
+            "name": "password_epoch"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "a8a776d15db9ea93ce1704d6a9c9669f83047eaaa926e995ec5d712bd515c286"
+}

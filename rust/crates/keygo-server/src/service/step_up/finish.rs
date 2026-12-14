@@ -39,21 +39,26 @@ pub async fn finish(
         jkt,
     } = input;
 
-    let started_by = handshake::complete(
+    let account = handshake::complete(
         step_up_states,
         &login_id,
         credential_finalization,
         &binding,
         &jkt,
     )?;
-    if started_by != user_id {
+    if account.user_id != user_id {
         return Err(Error::Expired.into());
     }
 
-    service::session::freshen(db, token_issuer, user_id, session_id, &jkt)
+    let mut tx = db.begin().await.map_err(Error::from)?;
+    handshake::check_password_unchanged(&mut tx, &account).await?;
+    let freshened = service::session::freshen(&mut tx, token_issuer, user_id, session_id, &jkt)
         .await
         .map_err(Error::from)?
-        .ok_or(FinishError::SessionEnded)
+        .ok_or(FinishError::SessionEnded)?;
+    tx.commit().await.map_err(Error::from)?;
+
+    Ok(freshened)
 }
 
 #[cfg(test)]
@@ -62,18 +67,21 @@ mod tests {
     use crate::db::{devices, sessions};
     use crate::domain::{DeviceId, RevokeReason};
     use crate::service::step_up::{StartStepUp, start};
-    use crate::testing::{JKT, PASSWORD, device_info, issue_session, register, token_issuer};
+    use crate::testing::{
+        JKT, PASSWORD, add_session, change_password, device_info, issue_session, register,
+        token_issuer,
+    };
     use keygo_opaque::client::ClientLogin;
     use keygo_opaque::server::ServerSetup;
 
-    async fn step_up_as(
+    async fn started_step_up(
         db: &PgPool,
         states: &StepUpStates,
         setup: &ServerSetup,
         started_by: UserId,
         finished_by: UserId,
         session_id: SessionId,
-    ) -> Result<Freshened, FinishError> {
+    ) -> FinishStepUp {
         let (client, credential_request) = ClientLogin::start(PASSWORD).unwrap();
         let input = StartStepUp {
             user_id: started_by,
@@ -83,16 +91,71 @@ mod tests {
         let finished = client
             .finish(PASSWORD, started.credential_response)
             .unwrap();
-        let input = FinishStepUp {
+        FinishStepUp {
             session_id,
             user_id: finished_by,
             login_id: started.login_id,
             credential_finalization: finished.finalization,
             binding: finished.session_key.dpop_binding(&JKT),
             jkt: JKT,
-        };
+        }
+    }
 
+    async fn step_up_as(
+        db: &PgPool,
+        states: &StepUpStates,
+        setup: &ServerSetup,
+        started_by: UserId,
+        finished_by: UserId,
+        session_id: SessionId,
+    ) -> Result<Freshened, FinishError> {
+        let input = started_step_up(db, states, setup, started_by, finished_by, session_id).await;
         finish(db, states, &token_issuer(), input).await
+    }
+
+    async fn auth_time_of(db: &PgPool, session_id: SessionId) -> i64 {
+        sqlx::query_scalar("select extract(epoch from auth_time)::int8 from sessions where id = $1")
+            .bind(session_id.as_uuid())
+            .fetch_one(db)
+            .await
+            .unwrap()
+    }
+
+    // The session that changed the password stays live, so only the epoch can stop this one.
+    #[sqlx::test]
+    async fn step_up_started_before_a_password_change_is_expired(db: PgPool) {
+        let states = StepUpStates::new();
+        let setup = ServerSetup::generate();
+        let ada = register(&db, &setup, "ada").await;
+        let session_id = add_session(&db, ada).await;
+        let input = started_step_up(&db, &states, &setup, ada, ada, session_id).await;
+        change_password(&db, &setup, ada, session_id).await;
+
+        let result = finish(&db, &states, &token_issuer(), input).await;
+
+        assert!(matches!(
+            result,
+            Err(FinishError::Handshake(Error::Expired))
+        ));
+        assert_eq!(auth_time_of(&db, session_id).await, 0);
+    }
+
+    #[sqlx::test]
+    async fn step_up_freshens_the_session(db: PgPool) {
+        let states = StepUpStates::new();
+        let setup = ServerSetup::generate();
+        let ada = register(&db, &setup, "ada").await;
+        let session_id = add_session(&db, ada).await;
+        change_password(&db, &setup, ada, session_id).await;
+
+        let freshened = step_up_as(&db, &states, &setup, ada, ada, session_id)
+            .await
+            .unwrap();
+
+        assert_eq!(
+            auth_time_of(&db, session_id).await,
+            freshened.auth_time as i64
+        );
     }
 
     #[sqlx::test]

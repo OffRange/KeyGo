@@ -1,4 +1,4 @@
-use crate::cache::LoginStates;
+use crate::cache::{Account, LoginStates};
 use crate::db::opaque_records;
 use crate::domain::{Username, opaque_identifier};
 use crate::service::handshake::{self, Error, Started};
@@ -32,9 +32,12 @@ pub async fn start(
     let mut conn = db.acquire().await?;
     let record = opaque_records::find_by_username(&mut conn, &username).await?;
 
-    let (user_id, password_file, identifier) = match record {
+    let (account, password_file, identifier) = match record {
         Some(record) => (
-            Some(record.user_id),
+            Some(Account {
+                user_id: record.user_id,
+                password_epoch: record.password_epoch,
+            }),
             Some(record.file),
             opaque_identifier(&record.user_id).to_vec(),
         ),
@@ -44,7 +47,7 @@ pub async fn start(
     handshake::begin(
         login_states,
         setup,
-        user_id,
+        account,
         password_file,
         &identifier,
         credential_request,
@@ -87,7 +90,13 @@ mod tests {
 
         assert_eq!(started.expires_in, login_states.ttl());
         let pending = login_states.take(&started.login_id).unwrap();
-        assert_eq!(pending.user_id, Some(user_id));
+        assert_eq!(
+            pending.account,
+            Some(Account {
+                user_id,
+                password_epoch: 1,
+            }),
+        );
     }
 
     #[sqlx::test]
@@ -98,7 +107,7 @@ mod tests {
 
         assert_eq!(started.expires_in, login_states.ttl());
         let pending = login_states.take(&started.login_id).unwrap();
-        assert_eq!(pending.user_id, None);
+        assert_eq!(pending.account, None);
     }
 
     #[sqlx::test]

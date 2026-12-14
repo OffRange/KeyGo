@@ -36,7 +36,7 @@ pub async fn finish(
         jkt,
     } = input;
 
-    let user_id = handshake::complete(
+    let account = handshake::complete(
         login_states,
         &login_id,
         credential_finalization,
@@ -46,12 +46,14 @@ pub async fn finish(
 
     // The fake path cannot produce a valid finalization, and an account deleted since `start` has
     // no user left to log into; both answer exactly like a wrong password.
-    let user_id = user_id.ok_or(OpaqueError::InvalidLogin)?;
+    let account = account.ok_or(OpaqueError::InvalidLogin)?;
+    let user_id = account.user_id;
 
     let mut tx = db.begin().await?;
     let username = users::find_username(&mut tx, user_id)
         .await?
         .ok_or(OpaqueError::InvalidLogin)?;
+    handshake::check_password_unchanged(&mut tx, &account).await?;
     // Registration stores the bundle together with the user, so a missing one is a broken account.
     // The caller has proven the password, so it must not answer like a wrong one.
     let key_bundle = key_bundles::find(&mut tx, user_id)
@@ -76,8 +78,8 @@ mod tests {
     use super::*;
     use crate::domain::DeviceId;
     use crate::testing::{
-        PASSWORD, WRAPPED_ARK, count, device_claim, finish_login, register, start_login,
-        token_issuer, username,
+        PASSWORD, WRAPPED_ARK, add_session, change_password, count, device_claim, finish_login,
+        register, start_login, token_issuer, username,
     };
     use keygo_opaque::server::ServerSetup;
     use std::time::Duration;
@@ -295,6 +297,78 @@ mod tests {
             matches!(err, Error::Opaque(OpaqueError::InvalidLogin)),
             "{err:?}"
         );
+    }
+
+    #[sqlx::test]
+    async fn login_started_before_a_password_change_is_expired(db: PgPool) {
+        let login_states = LoginStates::new();
+        let setup = ServerSetup::generate();
+        let user_id = register(&db, &setup, "ada").await;
+        let caller = add_session(&db, user_id).await;
+        let (client, started) = start_login(&db, &login_states, &setup, "ada").await;
+        change_password(&db, &setup, user_id, caller).await;
+        let sessions = count(&db, "sessions").await;
+        let devices = count(&db, "devices").await;
+
+        let err = finish(
+            &db,
+            &token_issuer(),
+            &login_states,
+            finish_login(client, started, None),
+        )
+        .await
+        .err()
+        .unwrap();
+
+        assert!(matches!(err, Error::Expired), "{err:?}");
+        assert_eq!(count(&db, "sessions").await, sessions);
+        assert_eq!(count(&db, "devices").await, devices);
+    }
+
+    #[sqlx::test]
+    async fn login_waits_for_a_running_password_change(db: PgPool) {
+        let login_states = LoginStates::new();
+        let setup = ServerSetup::generate();
+        register(&db, &setup, "ada").await;
+        let (client, started) = start_login(&db, &login_states, &setup, "ada").await;
+
+        // Stands in for a password change that has not committed yet.
+        let mut tx = db.begin().await.unwrap();
+        sqlx::query("update opaque_records set password_epoch = password_epoch + 1")
+            .execute(&mut *tx)
+            .await
+            .unwrap();
+        let waiting = tokio::spawn({
+            let db = db.clone();
+            let input = finish_login(client, started, None);
+            async move { finish(&db, &token_issuer(), &login_states, input).await }
+        });
+        tokio::time::sleep(Duration::from_millis(300)).await;
+        assert!(!waiting.is_finished());
+        tx.commit().await.unwrap();
+
+        let err = waiting.await.unwrap().err().unwrap();
+        assert!(matches!(err, Error::Expired), "{err:?}");
+    }
+
+    #[sqlx::test]
+    async fn login_works_after_a_password_change(db: PgPool) {
+        let login_states = LoginStates::new();
+        let setup = ServerSetup::generate();
+        let user_id = register(&db, &setup, "ada").await;
+        let caller = add_session(&db, user_id).await;
+        change_password(&db, &setup, user_id, caller).await;
+        let (client, started) = start_login(&db, &login_states, &setup, "ada").await;
+
+        let finished = finish(
+            &db,
+            &token_issuer(),
+            &login_states,
+            finish_login(client, started, None),
+        )
+        .await;
+
+        assert!(finished.is_ok());
     }
 
     #[sqlx::test]

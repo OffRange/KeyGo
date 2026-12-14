@@ -44,15 +44,14 @@ pub struct Freshened {
 }
 
 pub async fn freshen(
-    db: &PgPool,
+    tx: &mut PgTransaction<'_>,
     token_issuer: &TokenIssuer,
     user_id: UserId,
     session_id: SessionId,
     jkt: &[u8; 32],
 ) -> sqlx::Result<Option<Freshened>> {
     let auth_time = unix_now();
-    let mut conn = db.acquire().await?;
-    if !sessions::touch_auth_time(&mut conn, session_id, auth_time).await? {
+    if !sessions::touch_auth_time(tx, session_id, auth_time).await? {
         return Ok(None);
     }
 

@@ -1,4 +1,4 @@
-use crate::cache::StepUpStates;
+use crate::cache::{Account, StepUpStates};
 use crate::db::opaque_records;
 use crate::domain::{UserId, opaque_identifier};
 use crate::service::handshake::{self, Error, Started};
@@ -24,15 +24,18 @@ pub async fn start(
 
     let mut conn = db.acquire().await?;
     // Unlike the login/start endpoint, there is no fake path here as the caller is already authenticated
-    let password_file = opaque_records::find_by_user_id(&mut conn, user_id)
+    let record = opaque_records::find_by_user_id(&mut conn, user_id)
         .await?
         .ok_or(OpaqueError::InvalidLogin)?;
 
     handshake::begin(
         step_up_states,
         setup,
-        user_id,
-        Some(password_file),
+        Account {
+            user_id,
+            password_epoch: record.password_epoch,
+        },
+        Some(record.file),
         opaque_identifier(&user_id),
         credential_request,
     )
@@ -69,7 +72,13 @@ mod tests {
 
         assert_eq!(started.expires_in, states.ttl());
         let pending = states.take(&started.login_id).unwrap();
-        assert_eq!(pending.user_id, user_id);
+        assert_eq!(
+            pending.account,
+            Account {
+                user_id,
+                password_epoch: 1,
+            },
+        );
     }
 
     #[sqlx::test]

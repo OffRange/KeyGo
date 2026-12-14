@@ -30,7 +30,8 @@ pub async fn update(
 ) -> sqlx::Result<bool> {
     let record = file.to_bytes();
     let result = sqlx::query!(
-        "update opaque_records set suite = $2, record = $3, updated_at = now()
+        "update opaque_records
+         set suite = $2, record = $3, password_epoch = password_epoch + 1, updated_at = now()
          where user_id = $1",
         user_id.as_uuid(),
         SUITE_ID,
@@ -42,8 +43,23 @@ pub async fn update(
     Ok(result.rows_affected() == 1)
 }
 
+/// The epoch as of now. Holds off a password change until the transaction ends, and waits for one
+/// that is already running.
+pub async fn lock_password_epoch(
+    conn: &mut PgConnection,
+    user_id: UserId,
+) -> sqlx::Result<Option<i32>> {
+    sqlx::query_scalar!(
+        "select password_epoch from opaque_records where user_id = $1 for share",
+        user_id.as_uuid(),
+    )
+    .fetch_optional(conn)
+    .await
+}
+
 pub struct Record {
     pub user_id: UserId,
+    pub password_epoch: i32,
     pub file: PasswordFile,
 }
 
@@ -52,7 +68,7 @@ pub async fn find_by_username(
     username: &Username,
 ) -> sqlx::Result<Option<Record>> {
     let Some(row) = sqlx::query!(
-        "select r.user_id, r.suite, r.record
+        "select r.user_id, r.password_epoch, r.suite, r.record
          from opaque_records r join users u on u.id = r.user_id
          where u.username = $1",
         username.as_str(),
@@ -65,6 +81,7 @@ pub async fn find_by_username(
 
     Ok(Some(Record {
         user_id: row.user_id.into(),
+        password_epoch: row.password_epoch,
         file: decode(&row.suite, row.record)?,
     }))
 }
@@ -72,15 +89,22 @@ pub async fn find_by_username(
 pub async fn find_by_user_id(
     conn: &mut PgConnection,
     user_id: UserId,
-) -> sqlx::Result<Option<PasswordFile>> {
-    let row = sqlx::query!(
-        "select suite, record from opaque_records where user_id = $1",
+) -> sqlx::Result<Option<Record>> {
+    let Some(row) = sqlx::query!(
+        "select password_epoch, suite, record from opaque_records where user_id = $1",
         user_id.as_uuid(),
     )
     .fetch_optional(conn)
-    .await?;
+    .await?
+    else {
+        return Ok(None);
+    };
 
-    row.map(|row| decode(&row.suite, row.record)).transpose()
+    Ok(Some(Record {
+        user_id,
+        password_epoch: row.password_epoch,
+        file: decode(&row.suite, row.record)?,
+    }))
 }
 
 fn decode(suite: &str, record: Vec<u8>) -> sqlx::Result<PasswordFile> {
@@ -160,7 +184,7 @@ mod tests {
 
         let found = find_by_user_id(&mut conn, user_id).await.unwrap().unwrap();
 
-        assert_eq!(*found.to_bytes(), *file.to_bytes());
+        assert_eq!(*found.file.to_bytes(), *file.to_bytes());
     }
 
     #[sqlx::test]
@@ -286,9 +310,32 @@ mod tests {
         assert!(update(&mut conn, ada, &new).await.unwrap());
 
         let found = find_by_user_id(&mut conn, ada).await.unwrap().unwrap();
-        assert_eq!(*found.to_bytes(), *new.to_bytes());
+        assert_eq!(*found.file.to_bytes(), *new.to_bytes());
         let found = find_by_user_id(&mut conn, bob).await.unwrap().unwrap();
-        assert_eq!(*found.to_bytes(), *bobs.to_bytes());
+        assert_eq!(*found.file.to_bytes(), *bobs.to_bytes());
+    }
+
+    #[sqlx::test]
+    async fn update_increments_only_the_users_epoch(db: PgPool) {
+        let ada = insert_user(&db, "ada").await;
+        let bob = insert_user(&db, "bob").await;
+        let mut conn = db.acquire().await.unwrap();
+        insert(&mut conn, ada, &password_file(ada)).await.unwrap();
+        insert(&mut conn, bob, &password_file(bob)).await.unwrap();
+
+        update(&mut conn, ada, &password_file(ada)).await.unwrap();
+
+        for (user_id, name, epoch) in [(ada, "ada", 2), (bob, "bob", 1)] {
+            let by_id = find_by_user_id(&mut conn, user_id).await.unwrap().unwrap();
+            let by_name = find_by_username(&mut conn, &username(name))
+                .await
+                .unwrap()
+                .unwrap();
+            let locked = lock_password_epoch(&mut conn, user_id).await.unwrap();
+            assert_eq!(by_id.password_epoch, epoch, "{name}");
+            assert_eq!(by_name.password_epoch, epoch, "{name}");
+            assert_eq!(locked, Some(epoch), "{name}");
+        }
     }
 
     #[sqlx::test]
