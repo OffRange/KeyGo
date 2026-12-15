@@ -70,12 +70,11 @@ pub async fn finish_password_change(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::testing::{JKT, WRAPPED_ARK, add_device, add_session, count, register};
-    use keygo_opaque::client::ClientRegistration;
+    use crate::testing::{
+        JKT, NEW_PASSWORD, NEW_WRAPPED_ARK, WRAPPED_ARK, add_device, add_session,
+        assert_waits_on_a_lock, count, password_upload, register, session_state,
+    };
     use std::time::Duration;
-
-    const NEW_PASSWORD: &[u8] = b"a brand new password";
-    const NEW_ARK: [u8; 60] = [9; 60];
 
     /// Every table that holds rows for a user, directly or through its devices.
     const OWNED: [&str; 6] = [
@@ -126,9 +125,7 @@ mod tests {
     }
 
     fn upload(setup: &ServerSetup, user_id: UserId) -> RegistrationUpload {
-        let (client, request) = ClientRegistration::start(NEW_PASSWORD).unwrap();
-        let response = start_password_change(setup, user_id, request).unwrap();
-        client.finish(NEW_PASSWORD, response).unwrap().upload
+        password_upload(setup, user_id, NEW_PASSWORD)
     }
 
     fn ark(bytes: &[u8]) -> Sealed<AccountRootKey> {
@@ -146,11 +143,6 @@ mod tests {
         .unwrap()
     }
 
-    async fn state_of(db: &PgPool, session_id: SessionId) -> SessionState {
-        let mut conn = db.acquire().await.unwrap();
-        sessions::state(&mut conn, session_id).await.unwrap()
-    }
-
     #[sqlx::test]
     async fn password_change_replaces_the_record_and_the_wrapped_ark(db: PgPool) {
         let setup = ServerSetup::generate();
@@ -158,13 +150,19 @@ mod tests {
         let session = add_session(&db, ada).await;
         let (old_record, _) = stored(&db, ada).await;
 
-        finish_password_change(&db, ada, session, upload(&setup, ada), ark(&NEW_ARK))
-            .await
-            .unwrap();
+        finish_password_change(
+            &db,
+            ada,
+            session,
+            upload(&setup, ada),
+            ark(&NEW_WRAPPED_ARK),
+        )
+        .await
+        .unwrap();
 
         let (record, wrapped_ark) = stored(&db, ada).await;
         assert_ne!(record, old_record);
-        assert_eq!(wrapped_ark, NEW_ARK);
+        assert_eq!(wrapped_ark, NEW_WRAPPED_ARK);
     }
 
     #[sqlx::test]
@@ -176,16 +174,19 @@ mod tests {
         let other = add_session(&db, ada).await;
         let bobs = add_session(&db, bob).await;
 
-        finish_password_change(&db, ada, caller, upload(&setup, ada), ark(&NEW_ARK))
+        finish_password_change(&db, ada, caller, upload(&setup, ada), ark(&NEW_WRAPPED_ARK))
             .await
             .unwrap();
 
-        assert!(matches!(state_of(&db, caller).await, SessionState::Live));
         assert!(matches!(
-            state_of(&db, other).await,
+            session_state(&db, caller).await,
+            SessionState::Live
+        ));
+        assert!(matches!(
+            session_state(&db, other).await,
             SessionState::Revoked(Some(RevokeReason::PasswordChanged)),
         ));
-        assert!(matches!(state_of(&db, bobs).await, SessionState::Live));
+        assert!(matches!(session_state(&db, bobs).await, SessionState::Live));
     }
 
     #[sqlx::test]
@@ -200,16 +201,20 @@ mod tests {
             .await
             .unwrap();
 
-        let err = finish_password_change(&db, ada, caller, upload(&setup, ada), ark(&NEW_ARK))
-            .await
-            .unwrap_err();
+        let err =
+            finish_password_change(&db, ada, caller, upload(&setup, ada), ark(&NEW_WRAPPED_ARK))
+                .await
+                .unwrap_err();
 
         assert!(matches!(
             err,
             PasswordFinishError::SessionRevoked(Some(RevokeReason::Logout)),
         ));
         assert_eq!(stored(&db, ada).await, before);
-        assert!(matches!(state_of(&db, other).await, SessionState::Live));
+        assert!(matches!(
+            session_state(&db, other).await,
+            SessionState::Live
+        ));
     }
 
     #[sqlx::test]
@@ -230,10 +235,9 @@ mod tests {
         let upload = upload(&setup, ada);
         let waiting = tokio::spawn({
             let db = db.clone();
-            async move { finish_password_change(&db, ada, second, upload, ark(&NEW_ARK)).await }
+            async move { finish_password_change(&db, ada, second, upload, ark(&NEW_WRAPPED_ARK)).await }
         });
-        tokio::time::sleep(Duration::from_millis(300)).await;
-        assert!(!waiting.is_finished());
+        assert_waits_on_a_lock(&db, &waiting).await;
         sessions::revoke_others(&mut tx, ada, first, RevokeReason::PasswordChanged)
             .await
             .unwrap();
@@ -267,15 +271,14 @@ mod tests {
         let upload = upload(&setup, ada);
         let waiting = tokio::spawn({
             let db = db.clone();
-            async move { finish_password_change(&db, ada, caller, upload, ark(&NEW_ARK)).await }
+            async move { finish_password_change(&db, ada, caller, upload, ark(&NEW_WRAPPED_ARK)).await }
         });
-        tokio::time::sleep(Duration::from_millis(300)).await;
-        assert!(!waiting.is_finished());
+        assert_waits_on_a_lock(&db, &waiting).await;
         tx.commit().await.unwrap();
 
         waiting.await.unwrap().unwrap();
         assert!(matches!(
-            state_of(&db, session).await,
+            session_state(&db, session).await,
             SessionState::Revoked(Some(RevokeReason::PasswordChanged)),
         ));
     }

@@ -25,6 +25,15 @@ pub struct Started {
     pub expires_in: Duration,
 }
 
+impl From<&opaque_records::Record> for Account {
+    fn from(record: &opaque_records::Record) -> Self {
+        Self {
+            user_id: record.user_id,
+            password_epoch: record.password_epoch,
+        }
+    }
+}
+
 pub(super) fn begin<A: Clone + Send + Sync + 'static>(
     states: &LoginStore<A>,
     setup: &ServerSetup,

@@ -6,7 +6,7 @@ mod invite_pepper;
 mod session;
 mod time;
 
-#[cfg(test)]
+#[cfg(any(test, feature = "test-support"))]
 pub use access_token::FRESH_AUTH_WINDOW;
 pub use access_token::{ACCESS_TOKEN_LIFETIME, AccessTokenKey, Claims, TokenIssuer};
 pub use ids::opaque_identifier;

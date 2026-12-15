@@ -1,9 +1,10 @@
 use crate::api::{AppState, router};
 use crate::cache::{LoginStates, StepUpStates};
+use crate::db::sessions::SessionState;
 use crate::db::{devices, invites, sessions, users};
 use crate::domain::{
-    AccessTokenKey, DeviceClaim, DeviceId, DeviceInfo, InviteHash, InvitePepper, KeyBundle,
-    SessionId, TokenIssuer, UserId, Username,
+    AccessTokenKey, DeviceClaim, DeviceId, DeviceInfo, FRESH_AUTH_WINDOW, InviteHash, InvitePepper,
+    KeyBundle, SessionId, TokenIssuer, UserId, Username, unix_now,
 };
 use crate::service::login::{self, FinishLogin, StartLogin};
 use crate::service::registration::{self, FinishRegistration, Signup, StartRegistration};
@@ -17,12 +18,14 @@ use keygo_core::{AccountRootKey, Sealed};
 use keygo_dpop::DpopVerifier;
 use keygo_dpop::testing::TestSigner;
 use keygo_dpop::{DpopProver, Htm, ProofRequest};
+use keygo_opaque::RegistrationUpload;
 use keygo_opaque::client::{ClientLogin, ClientRegistration};
 use keygo_opaque::server::ServerSetup;
 use serde_json::{Value, json};
 use sqlx::{AssertSqlSafe, PgPool};
 use std::sync::Arc;
 use std::time::Duration;
+use tokio::task::JoinHandle;
 use tower::ServiceExt;
 
 pub const PASSWORD: &[u8] = b"correct horse battery staple";
@@ -30,6 +33,8 @@ pub const JKT: [u8; 32] = [7; 32];
 pub const ISS: &str = "http://localhost";
 /// A well-formed wrapped ARK: nonce ‖ 32 B key ‖ tag. Only its length means anything to the server.
 pub const WRAPPED_ARK: [u8; 60] = [7; 60];
+pub const NEW_PASSWORD: &[u8] = b"a brand new password";
+pub const NEW_WRAPPED_ARK: [u8; 60] = [9; 60];
 
 pub fn token_issuer() -> TokenIssuer {
     TokenIssuer::new(AccessTokenKey::new(&[0; 32]), ISS)
@@ -112,6 +117,15 @@ pub async fn add_session(db: &PgPool, user_id: UserId) -> SessionId {
     let device_id = add_device(db, user_id).await;
     open_session(db, device_id).await
 }
+pub fn password_upload(
+    setup: &ServerSetup,
+    user_id: UserId,
+    password: &[u8],
+) -> RegistrationUpload {
+    let (client, request) = ClientRegistration::start(password).unwrap();
+    let response = account::start_password_change(setup, user_id, request).unwrap();
+    client.finish(password, response).unwrap().upload
+}
 /// Registers `PASSWORD` again: a new record is enough, the server cannot tell the passwords apart.
 pub async fn change_password(
     db: &PgPool,
@@ -119,13 +133,46 @@ pub async fn change_password(
     user_id: UserId,
     session_id: SessionId,
 ) {
-    let (client, request) = ClientRegistration::start(PASSWORD).unwrap();
-    let response = account::start_password_change(setup, user_id, request).unwrap();
-    let upload = client.finish(PASSWORD, response).unwrap().upload;
+    let upload = password_upload(setup, user_id, PASSWORD);
     let wrapped_ark = Sealed::from_bytes(&WRAPPED_ARK).unwrap();
     account::finish_password_change(db, user_id, session_id, upload, wrapped_ark)
         .await
         .unwrap();
+}
+pub async fn session_state(db: &PgPool, session_id: SessionId) -> SessionState {
+    let mut conn = db.acquire().await.unwrap();
+    sessions::state(&mut conn, session_id).await.unwrap()
+}
+/// Waits until some query is stuck on a row lock, then checks `task` is the one still waiting.
+pub async fn assert_waits_on_a_lock<T>(db: &PgPool, task: &JoinHandle<T>) {
+    for _ in 0..500 {
+        let waiting: bool =
+            sqlx::query_scalar("select exists(select 1 from pg_locks where not granted)")
+                .fetch_one(db)
+                .await
+                .unwrap();
+        if waiting {
+            assert!(!task.is_finished());
+            return;
+        }
+        tokio::time::sleep(Duration::from_millis(10)).await;
+    }
+    panic!("nothing waited on a lock");
+}
+/// The same session, as if it signed in just outside the fresh-auth window.
+pub fn stale_token(issued: &Issued, prover: &DpopProver<TestSigner>) -> String {
+    let issuer = token_issuer();
+    let claims = issuer.verify(issued.access_token.expose()).unwrap();
+    let auth_time = unix_now() - FRESH_AUTH_WINDOW.as_secs() - 1;
+    issuer
+        .issue(
+            claims.user_id(),
+            claims.session_id(),
+            auth_time,
+            prover.jkt(),
+        )
+        .expose()
+        .to_owned()
 }
 pub async fn insert_session(db: &PgPool) -> (DeviceId, SessionId) {
     let (_, device_id) = insert_device(db).await;

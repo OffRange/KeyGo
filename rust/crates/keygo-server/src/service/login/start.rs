@@ -34,10 +34,7 @@ pub async fn start(
 
     let (account, password_file, identifier) = match record {
         Some(record) => (
-            Some(Account {
-                user_id: record.user_id,
-                password_epoch: record.password_epoch,
-            }),
+            Some(Account::from(&record)),
             Some(record.file),
             opaque_identifier(&record.user_id).to_vec(),
         ),

@@ -56,7 +56,7 @@ pub async fn find(conn: &mut PgConnection, user_id: UserId) -> sqlx::Result<Opti
 mod tests {
     use super::*;
     use crate::db::users;
-    use crate::testing::{WRAPPED_ARK, count, key_bundle, username};
+    use crate::testing::{NEW_WRAPPED_ARK, WRAPPED_ARK, count, key_bundle, username};
     use sqlx::PgPool;
 
     async fn insert_user(db: &PgPool, name: &str) -> UserId {
@@ -213,12 +213,12 @@ mod tests {
         let mut conn = db.acquire().await.unwrap();
         insert(&mut conn, ada, &key_bundle()).await.unwrap();
         insert(&mut conn, bob, &key_bundle()).await.unwrap();
-        let new = Sealed::from_bytes(&[9; 60]).unwrap();
+        let new = Sealed::from_bytes(&NEW_WRAPPED_ARK).unwrap();
 
         assert!(update_wrapped_ark(&mut conn, ada, &new).await.unwrap());
 
         let found = find(&mut conn, ada).await.unwrap().unwrap();
-        assert_eq!(found.wrapped_ark.to_bytes(), [9; 60]);
+        assert_eq!(found.wrapped_ark.to_bytes(), NEW_WRAPPED_ARK);
         let found = find(&mut conn, bob).await.unwrap().unwrap();
         assert_eq!(found.wrapped_ark.to_bytes(), WRAPPED_ARK);
     }

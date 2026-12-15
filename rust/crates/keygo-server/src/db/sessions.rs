@@ -161,7 +161,7 @@ mod tests {
     use super::*;
     use crate::testing::{
         JKT, assert_expires_after, count, expire, expires_in_secs, insert_device, insert_session,
-        open_session,
+        open_session, session_state,
     };
     use sqlx::PgPool;
     use uuid::Uuid;
@@ -358,16 +358,11 @@ mod tests {
         assert_eq!(count(&db, "sessions").await, 2);
     }
 
-    async fn state_of(db: &PgPool, id: SessionId) -> SessionState {
-        let mut conn = db.acquire().await.unwrap();
-        state(&mut conn, id).await.unwrap()
-    }
-
     #[sqlx::test]
     async fn state_of_a_fresh_session_is_live(db: PgPool) {
         let (_, id) = insert_session(&db).await;
 
-        assert!(matches!(state_of(&db, id).await, SessionState::Live));
+        assert!(matches!(session_state(&db, id).await, SessionState::Live));
     }
 
     #[sqlx::test]
@@ -375,7 +370,10 @@ mod tests {
         let (_, id) = insert_session(&db).await;
         expire(&db, "sessions").await;
 
-        assert!(matches!(state_of(&db, id).await, SessionState::Expired));
+        assert!(matches!(
+            session_state(&db, id).await,
+            SessionState::Expired
+        ));
     }
 
     #[sqlx::test]
@@ -386,7 +384,7 @@ mod tests {
         expire(&db, "sessions").await;
 
         assert!(matches!(
-            state_of(&db, id).await,
+            session_state(&db, id).await,
             SessionState::Revoked(Some(RevokeReason::Replaced))
         ));
     }
@@ -394,7 +392,7 @@ mod tests {
     #[sqlx::test]
     async fn state_of_a_missing_session_is_revoked_without_a_reason(db: PgPool) {
         assert!(matches!(
-            state_of(&db, SessionId::random()).await,
+            session_state(&db, SessionId::random()).await,
             SessionState::Revoked(None)
         ));
     }

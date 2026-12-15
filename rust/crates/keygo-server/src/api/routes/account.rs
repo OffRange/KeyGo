@@ -90,12 +90,11 @@ async fn password_finish(
 mod tests {
     use crate::api::authenticated::AuthError;
     use crate::api::{AppState, HttpError};
-    use crate::db::devices;
-    use crate::domain::{DeviceId, FRESH_AUTH_WINDOW, RevokeReason, unix_now};
+    use crate::domain::{FRESH_AUTH_WINDOW, RevokeReason, unix_now};
     use crate::service::account::PasswordFinishError;
     use crate::testing::{
-        PASSWORD, count, delete_with_token, device_info, issue_session, post_to, post_with_token,
-        prover, signed_in, token_issuer,
+        NEW_PASSWORD, NEW_WRAPPED_ARK, PASSWORD, add_device, count, delete_with_token,
+        issue_session, post_to, post_with_token, prover, signed_in, stale_token, token_issuer,
     };
     use axum::http::StatusCode;
     use keygo_core::{AccountRootKey, Sealed};
@@ -109,7 +108,6 @@ mod tests {
     const URI: &str = "/api/v1/account";
     const PASSWORD_START: &str = "/api/v1/account/password/start";
     const PASSWORD_FINISH: &str = "/api/v1/account/password/finish";
-    const NEW_PASSWORD: &[u8] = b"a brand new password";
 
     #[sqlx::test]
     async fn fresh_session_deletes_the_account(db: PgPool) {
@@ -180,20 +178,11 @@ mod tests {
     async fn stale_session_cannot_start_a_password_change(db: PgPool) {
         let prover = prover();
         let (state, issued) = signed_in(&db, &prover).await;
-        let issuer = token_issuer();
-        let claims = issuer.verify(issued.access_token.expose()).unwrap();
-        let auth_time = unix_now() - FRESH_AUTH_WINDOW.as_secs() - 1;
-        let stale = issuer.issue(
-            claims.user_id(),
-            claims.session_id(),
-            auth_time,
-            prover.jkt(),
-        );
+        let stale = stale_token(&issued, &prover);
         let (_, request) = ClientRegistration::start(NEW_PASSWORD).unwrap();
         let body = json!({ "registration_request": request.to_base64() });
 
-        let (status, body) =
-            post_with_token(&state, &prover, PASSWORD_START, stale.expose(), body).await;
+        let (status, body) = post_with_token(&state, &prover, PASSWORD_START, &stale, body).await;
 
         assert_eq!(status, StatusCode::FORBIDDEN);
         assert_eq!(body["code"], "fresh_auth_required");
@@ -213,7 +202,7 @@ mod tests {
         let upload = client.finish(NEW_PASSWORD, response).unwrap().upload;
         json!({
             "registration_upload": upload.to_base64(),
-            "wrapped_ark": Sealed::<AccountRootKey>::from_bytes(&[9; 60]).unwrap(),
+            "wrapped_ark": Sealed::<AccountRootKey>::from_bytes(&NEW_WRAPPED_ARK).unwrap(),
         })
     }
 
@@ -265,11 +254,7 @@ mod tests {
         let (state, issued) = signed_in(&db, &prover).await;
         let token = issued.access_token.expose();
         let user_id = state.token_issuer.verify(token).unwrap().user_id();
-        let device_id = DeviceId::random();
-        let mut conn = db.acquire().await.unwrap();
-        devices::insert(&mut conn, device_id, user_id, &device_info())
-            .await
-            .unwrap();
+        let device_id = add_device(&db, user_id).await;
         let other = issue_session(&db, user_id, device_id, other_prover.jkt()).await;
         let body = finish_body(&state, &prover, token).await;
         post_with_token(&state, &prover, PASSWORD_FINISH, token, body).await;
@@ -287,18 +272,9 @@ mod tests {
         let prover = prover();
         let (state, issued) = signed_in(&db, &prover).await;
         let body = finish_body(&state, &prover, issued.access_token.expose()).await;
-        let issuer = token_issuer();
-        let claims = issuer.verify(issued.access_token.expose()).unwrap();
-        let auth_time = unix_now() - FRESH_AUTH_WINDOW.as_secs() - 1;
-        let stale = issuer.issue(
-            claims.user_id(),
-            claims.session_id(),
-            auth_time,
-            prover.jkt(),
-        );
+        let stale = stale_token(&issued, &prover);
 
-        let (status, body) =
-            post_with_token(&state, &prover, PASSWORD_FINISH, stale.expose(), body).await;
+        let (status, body) = post_with_token(&state, &prover, PASSWORD_FINISH, &stale, body).await;
 
         assert_eq!(status, StatusCode::FORBIDDEN);
         assert_eq!(body["code"], "fresh_auth_required");

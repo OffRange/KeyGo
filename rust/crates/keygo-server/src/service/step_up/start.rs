@@ -31,10 +31,7 @@ pub async fn start(
     handshake::begin(
         step_up_states,
         setup,
-        Account {
-            user_id,
-            password_epoch: record.password_epoch,
-        },
+        Account::from(&record),
         Some(record.file),
         opaque_identifier(&user_id),
         credential_request,

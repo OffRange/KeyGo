@@ -78,8 +78,8 @@ mod tests {
     use super::*;
     use crate::domain::DeviceId;
     use crate::testing::{
-        PASSWORD, WRAPPED_ARK, add_session, change_password, count, device_claim, finish_login,
-        register, start_login, token_issuer, username,
+        PASSWORD, WRAPPED_ARK, add_session, assert_waits_on_a_lock, change_password, count,
+        device_claim, finish_login, register, start_login, token_issuer, username,
     };
     use keygo_opaque::server::ServerSetup;
     use std::time::Duration;
@@ -343,8 +343,7 @@ mod tests {
             let input = finish_login(client, started, None);
             async move { finish(&db, &token_issuer(), &login_states, input).await }
         });
-        tokio::time::sleep(Duration::from_millis(300)).await;
-        assert!(!waiting.is_finished());
+        assert_waits_on_a_lock(&db, &waiting).await;
         tx.commit().await.unwrap();
 
         let err = waiting.await.unwrap().err().unwrap();

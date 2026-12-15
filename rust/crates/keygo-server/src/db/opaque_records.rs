@@ -299,7 +299,7 @@ mod tests {
     }
 
     #[sqlx::test]
-    async fn update_replaces_only_the_users_record(db: PgPool) {
+    async fn update_replaces_only_the_users_record_and_epoch(db: PgPool) {
         let ada = insert_user(&db, "ada").await;
         let bob = insert_user(&db, "bob").await;
         let (old, new, bobs) = (password_file(ada), password_file(ada), password_file(bob));
@@ -309,29 +309,14 @@ mod tests {
 
         assert!(update(&mut conn, ada, &new).await.unwrap());
 
-        let found = find_by_user_id(&mut conn, ada).await.unwrap().unwrap();
-        assert_eq!(*found.file.to_bytes(), *new.to_bytes());
-        let found = find_by_user_id(&mut conn, bob).await.unwrap().unwrap();
-        assert_eq!(*found.file.to_bytes(), *bobs.to_bytes());
-    }
-
-    #[sqlx::test]
-    async fn update_increments_only_the_users_epoch(db: PgPool) {
-        let ada = insert_user(&db, "ada").await;
-        let bob = insert_user(&db, "bob").await;
-        let mut conn = db.acquire().await.unwrap();
-        insert(&mut conn, ada, &password_file(ada)).await.unwrap();
-        insert(&mut conn, bob, &password_file(bob)).await.unwrap();
-
-        update(&mut conn, ada, &password_file(ada)).await.unwrap();
-
-        for (user_id, name, epoch) in [(ada, "ada", 2), (bob, "bob", 1)] {
+        for (user_id, name, file, epoch) in [(ada, "ada", &new, 2), (bob, "bob", &bobs, 1)] {
             let by_id = find_by_user_id(&mut conn, user_id).await.unwrap().unwrap();
             let by_name = find_by_username(&mut conn, &username(name))
                 .await
                 .unwrap()
                 .unwrap();
             let locked = lock_password_epoch(&mut conn, user_id).await.unwrap();
+            assert_eq!(*by_id.file.to_bytes(), *file.to_bytes(), "{name}");
             assert_eq!(by_id.password_epoch, epoch, "{name}");
             assert_eq!(by_name.password_epoch, epoch, "{name}");
             assert_eq!(locked, Some(epoch), "{name}");

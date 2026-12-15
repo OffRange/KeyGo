@@ -24,6 +24,12 @@ pub enum FinishError {
     SessionEnded,
 }
 
+impl From<sqlx::Error> for FinishError {
+    fn from(err: sqlx::Error) -> Self {
+        Self::Handshake(err.into())
+    }
+}
+
 pub async fn finish(
     db: &PgPool,
     step_up_states: &StepUpStates,
@@ -50,13 +56,12 @@ pub async fn finish(
         return Err(Error::Expired.into());
     }
 
-    let mut tx = db.begin().await.map_err(Error::from)?;
+    let mut tx = db.begin().await?;
     handshake::check_password_unchanged(&mut tx, &account).await?;
     let freshened = service::session::freshen(&mut tx, token_issuer, user_id, session_id, &jkt)
-        .await
-        .map_err(Error::from)?
+        .await?
         .ok_or(FinishError::SessionEnded)?;
-    tx.commit().await.map_err(Error::from)?;
+    tx.commit().await?;
 
     Ok(freshened)
 }
