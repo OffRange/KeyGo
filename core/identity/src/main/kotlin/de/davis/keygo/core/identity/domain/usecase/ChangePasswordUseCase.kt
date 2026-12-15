@@ -32,6 +32,13 @@ class ChangePasswordUseCase(
         reauthentication: Reauthentication,
         newPassword: String,
     ): Result<Unit, ChangePasswordError> = resultBinding {
+        reauthenticate(reauthentication).bind()
+        rewrap(newPassword).bind()
+    }
+
+    suspend fun reauthenticate(
+        reauthentication: Reauthentication,
+    ): Result<Unit, ChangePasswordError> = resultBinding {
         val account = accountRepository.getOrNull()
             ?: return Result.Failure(ChangePasswordError.ActiveAccountNotFound)
 
@@ -39,6 +46,12 @@ class ChangePasswordUseCase(
             is Reauthentication.Password -> passwordAuthenticationPath(reauthentication)
             is Reauthentication.Biometric -> biometricAuthenticationPath(account)
         }
+    }
+
+    /** Only after [reauthenticate]: this rewraps the live ARK under [newPassword] unasked. */
+    suspend fun rewrap(newPassword: String): Result<Unit, ChangePasswordError> = resultBinding {
+        val account = accountRepository.getOrNull()
+            ?: return Result.Failure(ChangePasswordError.ActiveAccountNotFound)
 
         val rewrapped = session.rewrapForNewPassword(newPassword, account.id).bind {
             when (it) {

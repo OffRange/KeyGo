@@ -123,6 +123,9 @@ class ConnectServerViewModelTest {
 
         override suspend fun deleteAccount(password: String): Result<Unit, SyncError> =
             error("not used")
+
+        override suspend fun changePassword(newPassword: String): Result<Unit, SyncError> =
+            error("not used")
     }
 
     private val dispatcher = StandardTestDispatcher()

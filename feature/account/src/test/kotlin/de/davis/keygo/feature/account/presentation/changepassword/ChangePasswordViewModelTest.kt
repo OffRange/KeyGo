@@ -20,6 +20,14 @@ import de.davis.keygo.core.item.domain.model.PasswordScore
 import de.davis.keygo.core.security.FakeSession
 import de.davis.keygo.core.security.domain.ExportArk
 import de.davis.keygo.core.security.domain.model.CipherKeyId
+import de.davis.keygo.core.sync.FakeServerLinkRepository
+import de.davis.keygo.core.sync.FakeStepUpGate
+import de.davis.keygo.core.sync.FakeSyncRepository
+import de.davis.keygo.core.sync.domain.model.NetworkFailure
+import de.davis.keygo.core.sync.domain.model.ServerLink
+import de.davis.keygo.core.sync.domain.model.SyncError
+import de.davis.keygo.core.sync.domain.usecase.ChangeAccountPasswordUseCase
+import de.davis.keygo.core.util.Result
 import de.davis.keygo.core.ui.model.UiFieldError
 import de.davis.keygo.core.util.assertSuccess
 import de.davis.keygo.core.util.getOrNull
@@ -36,6 +44,7 @@ import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
+import java.util.UUID
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
@@ -60,11 +69,19 @@ class ChangePasswordViewModelTest {
     private val estimator = object : PasswordStrengthEstimator {
         override suspend fun estimate(password: String): PasswordScore = PasswordScore.None
     }
-    private val changePassword = ChangePasswordUseCase(
-        biometricCrypto = biometricCrypto,
-        accountRepository = accountRepository,
-        session = session,
-        verifyPassword = VerifyPasswordUseCase(session, accountRepository),
+    private val links = FakeServerLinkRepository()
+    private val syncRepository = FakeSyncRepository(links)
+    private val stepUpGate = FakeStepUpGate()
+    private val changePassword = ChangeAccountPasswordUseCase(
+        changePassword = ChangePasswordUseCase(
+            biometricCrypto = biometricCrypto,
+            accountRepository = accountRepository,
+            session = session,
+            verifyPassword = VerifyPasswordUseCase(session, accountRepository),
+        ),
+        serverLinkRepository = links,
+        syncRepository = syncRepository,
+        stepUpGate = stepUpGate,
     )
     private val unlockableByBiometrics =
         UnlockableByBiometricsUseCase(accountRepository, biometricAvailability)
@@ -114,6 +131,7 @@ class ChangePasswordViewModelTest {
         passwordStrengthEstimator = estimator,
         changePassword = changePassword,
         session = session,
+        serverLinkRepository = links,
     ).also { it.state.launchIn(backgroundScope) }
 
     private fun TestScope.eventsOf(vm: ChangePasswordViewModel): List<ChangePasswordEvent> =
@@ -185,6 +203,75 @@ class ChangePasswordViewModelTest {
         advanceUntilIdle()
 
         assertEquals(ChangePasswordEvent.Success, vm.event.first())
+    }
+
+    private fun link() {
+        links.link.value = ServerLink.Connected(
+            userId = UUID.randomUUID(),
+            serverUrl = "https://kg.example",
+            username = "ada",
+        )
+    }
+
+    @Test
+    fun `a linked account says which server signs its other devices out`() = runTest(dispatcher) {
+        val vm = viewModel()
+        advanceUntilIdle()
+        assertNull(vm.state.value.linkedServer)
+
+        link()
+        advanceUntilIdle()
+
+        assertEquals("kg.example", vm.state.value.linkedServer)
+    }
+
+    @Test
+    fun `an unreachable server shows its error inline and stays on the form`() =
+        runTest(dispatcher) {
+            link()
+            val offline = SyncError.Network(NetworkFailure.Unreachable)
+            syncRepository.changePasswordResults = listOf(Result.Failure(offline))
+            val vm = viewModel()
+            val events = eventsOf(vm)
+            vm.state.value.currentPassword.edit { append("old") }
+            vm.fillNewPassword()
+
+            vm.onSubmit(forcePasswordPath = true)
+            vm.state.first { it.serverError != null }
+
+            assertEquals(offline, vm.state.value.serverError)
+            assertEquals(emptyList(), events)
+        }
+
+    @Test
+    fun `a dismissed step-up says nothing`() = runTest(dispatcher) {
+        link()
+        stepUpGate.cancels = true
+        enableBiometric()
+        val vm = viewModel()
+        val events = eventsOf(vm)
+        advanceUntilIdle()
+        vm.fillNewPassword()
+
+        vm.onSubmit()
+        vm.state.first { !it.loading && stepUpGate.runs == 1 }
+
+        assertNull(vm.state.value.serverError)
+        assertEquals(emptyList(), events)
+    }
+
+    @Test
+    fun `a device that could not save after the server changed says so`() = runTest(dispatcher) {
+        link()
+        accountRepository.setFails = true
+        val vm = viewModel()
+        vm.state.value.currentPassword.edit { append("old") }
+        vm.fillNewPassword()
+
+        vm.onSubmit(forcePasswordPath = true)
+        vm.state.first { it.onlyServerChanged }
+
+        assertEquals(listOf("brand-new"), syncRepository.changedPasswords)
     }
 
     @Test
@@ -483,6 +570,7 @@ class ChangePasswordViewModelTest {
             },
             changePassword = changePassword,
             session = session,
+            serverLinkRepository = links,
         ).also { it.state.launchIn(backgroundScope) }
 
         // No Recomposer drives the frame clock here, so snapshotFlow is told about writes by hand.

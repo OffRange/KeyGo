@@ -29,6 +29,8 @@
     <string name="reauth_dialog_title">Enter your current password</string>
     <string name="password_changed">Password changed</string>
     <string name="change_password_failed">Could not change password</string>
+    <string name="change_password_signs_out_others">Your other devices signed in to %1$s will be signed out.</string>
+    <string name="change_password_only_server_changed">The server took the new password, but this device could not save it. Try again.</string>
 
     <string name="recovery_key">Recovery Key</string>
     <string name="delete_account">Delete account</string>

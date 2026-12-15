@@ -43,6 +43,9 @@ import androidx.compose.ui.tooling.preview.PreviewParameterProvider
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import de.davis.keygo.core.item.presentation.StrengthIndicator
+import de.davis.keygo.core.sync.domain.model.NetworkFailure
+import de.davis.keygo.core.sync.domain.model.SyncError
+import de.davis.keygo.core.sync.presentation.messageRes
 import de.davis.keygo.core.ui.components.VisibilityButton
 import de.davis.keygo.core.ui.model.UiFieldError
 import de.davis.keygo.core.ui.model.error
@@ -173,6 +176,15 @@ internal fun ChangePasswordContent(
                 },
             )
 
+            val failure =
+                if (state.onlyServerChanged) stringResource(R.string.change_password_only_server_changed)
+                else state.serverError?.let { stringResource(it.messageRes) }
+            if (failure != null) Text(
+                text = failure,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.error,
+            )
+
             Button(
                 onClick = onSubmit,
                 modifier = Modifier.fillMaxWidth(),
@@ -187,6 +199,12 @@ internal fun ChangePasswordContent(
 
             if (state.biometricAvailable) Text(
                 text = stringResource(R.string.biometric_confirm_helper),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+
+            if (state.linkedServer != null) Text(
+                text = stringResource(R.string.change_password_signs_out_others, state.linkedServer),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -261,6 +279,11 @@ private class ChangePasswordStateProvider : PreviewParameterProvider<ChangePassw
             confirmPasswordError = UiFieldError.Mismatch,
         ),
         ChangePasswordState(loading = true),
+        ChangePasswordState(
+            linkedServer = "kg.example",
+            serverError = SyncError.Network(NetworkFailure.Unreachable),
+        ),
+        ChangePasswordState(linkedServer = "kg.example", onlyServerChanged = true),
         ChangePasswordState(
             biometricAvailable = true,
             showReauthDialog = true,

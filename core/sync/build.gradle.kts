@@ -27,6 +27,8 @@ dependencies {
     testImplementation(libs.okhttp.mockwebserver)
     testImplementation(testFixtures(projects.core.rust))
     testImplementation(testFixtures(projects.core.security))
+    testImplementation(testFixtures(projects.core.identity))
+    testImplementation(testFixtures(projects.core.biometrics))
 
     testFixturesApi(projects.core.util)
     testFixturesImplementation(libs.kotlinx.coroutines.core)

@@ -35,4 +35,7 @@ interface SyncRepository {
     suspend fun stepUp(password: String): Result<Unit, SyncError>
 
     suspend fun deleteAccount(password: String): Result<Unit, SyncError>
+
+    /** Needs a fresh sign-in. Rewrapping the local copy of the ARK is the caller's job. */
+    suspend fun changePassword(newPassword: String): Result<Unit, SyncError>
 }

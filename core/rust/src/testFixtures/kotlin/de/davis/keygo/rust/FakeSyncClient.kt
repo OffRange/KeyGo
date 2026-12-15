@@ -11,6 +11,7 @@ import de.davisalessandro.keygo.rust.UserId
 
 class FakeSyncClient : SyncClientInterface {
 
+    var changePasswordResult: Result<Unit> = Result.success(Unit)
     var deleteAccountResult: Result<Unit> = Result.success(Unit)
     var deleteDeviceResult: Result<Unit> = Result.success(Unit)
     var devicesResult: Result<List<SyncDevice>> = Result.success(emptyList())
@@ -19,6 +20,9 @@ class FakeSyncClient : SyncClientInterface {
     var metaResult: Result<ServerInfo>? = null
     var registerResult: Result<Account>? = null
     var stepUpResult: Result<Unit> = Result.success(Unit)
+
+    override suspend fun changePassword(arkSession: ArkSession, newPassword: String) =
+        changePasswordResult.getOrThrow()
 
     override suspend fun deleteAccount(password: String) = deleteAccountResult.getOrThrow()
 

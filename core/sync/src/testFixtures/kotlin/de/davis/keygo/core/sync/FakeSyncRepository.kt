@@ -43,6 +43,9 @@ class FakeSyncRepository(
 
     var deleteAccountGate: CompletableDeferred<Unit>? = null
 
+    var changePasswordResults: List<Result<Unit, SyncError>> = listOf(Result.Success(Unit))
+    val changedPasswords = mutableListOf<String>()
+
     /** When unset, checkServer fails the test: most callers never reach a server. */
     var checkServerResult: Result<ServerInfo, SyncError>? = null
     val checkedServers = mutableListOf<String>()
@@ -101,6 +104,12 @@ class FakeSyncRepository(
         deleteAccountPasswords += password
         deleteAccountGate?.await()
         if (result is Result.Success) links?.link?.value = ServerLink.None
+        return result
+    }
+
+    override suspend fun changePassword(newPassword: String): Result<Unit, SyncError> {
+        val result = changePasswordResults.answerFor(changedPasswords.size)
+        changedPasswords += newPassword
         return result
     }
 

@@ -3,6 +3,7 @@ package de.davis.keygo.feature.account.presentation.changepassword
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.runtime.Stable
 import de.davis.keygo.core.item.domain.model.PasswordScore
+import de.davis.keygo.core.sync.domain.model.SyncError
 import de.davis.keygo.core.ui.model.UiFieldError
 
 @Stable
@@ -18,6 +19,10 @@ internal data class ChangePasswordState(
     /** True while the master-password fallback dialog is shown (biometric users). */
     val showReauthDialog: Boolean = false,
     val loading: Boolean = false,
+    /** The authority of the linked server; its other devices are signed out on a change. */
+    val linkedServer: String? = null,
+    val serverError: SyncError? = null,
+    val onlyServerChanged: Boolean = false,
 )
 
 internal sealed interface ChangePasswordEvent {

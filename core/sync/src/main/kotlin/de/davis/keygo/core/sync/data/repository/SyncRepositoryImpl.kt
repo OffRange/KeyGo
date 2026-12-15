@@ -97,6 +97,12 @@ internal class SyncRepositoryImpl(
             client.deleteAccount(password)
         }
 
+    @OptIn(RawArkSession::class)
+    override suspend fun changePassword(newPassword: String): Result<Unit, SyncError> =
+        withSessionClient { client, _ ->
+            client.changePassword(arkSession = session.arkSession(), newPassword = newPassword)
+        }
+
     private suspend fun clientFor(serverUrl: String): SyncClient = clientLock.withLock {
         // Rust stores the origin as `Url` prints it, with a trailing slash; ServerAddress has none.
         val origin = serverUrl.trimEnd('/')

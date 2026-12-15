@@ -224,7 +224,7 @@ impl SyncClient {
             .filter(|session| session.server == self.base_url))
     }
 
-    async fn stored_session(&self) -> SyncResult<StoredSession> {
+    pub(super) async fn stored_session(&self) -> SyncResult<StoredSession> {
         self.load_session()
             .await
             .map_err(store_failure)?

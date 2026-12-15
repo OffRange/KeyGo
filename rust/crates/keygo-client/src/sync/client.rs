@@ -6,17 +6,18 @@ use super::tokens::{SessionOwner, TokenStore};
 use super::transport::Transport;
 use crate::ark_session::{ArkSession, ArkSessionError};
 use keygo_api::Endpoint;
+use keygo_api::account::{PasswordFinishRequest, PasswordStartRequest};
 use keygo_api::auth::{Session, login, register, step_up};
 use keygo_api::domain::{Device, DeviceClaim, DeviceInfo, KeyBundle, Username};
 use keygo_api::endpoints::{
     DeleteAccount, DeleteDevice, ListDevices, LoginFinish, LoginStart, Logout, Meta,
-    RegisterFinish, RegisterStart, StepUpFinish, StepUpStart,
+    PasswordFinish, PasswordStart, RegisterFinish, RegisterStart, StepUpFinish, StepUpStart,
 };
 use keygo_api::meta::ServerInfo;
-use keygo_core::{CryptoError, DeviceId, UserId};
+use keygo_core::{AccountRootKey, CryptoError, DeviceId, Sealed, UserId};
 use keygo_dpop::DpopProver;
-use keygo_opaque::OpaqueError;
 use keygo_opaque::client::{ClientLogin, ClientRegistration};
+use keygo_opaque::{ExportKey, OpaqueError};
 use std::fmt::Debug;
 use std::sync::Arc;
 use tokio::sync::Mutex;
@@ -125,6 +126,44 @@ impl SyncClient {
         Ok(())
     }
 
+    /// Replaces the account's password and its server-wrapped ARK; the server signs out every
+    /// other device. Needs a fresh sign-in (see [`Self::step_up`]). The local copy of the ARK is
+    /// the caller's to rewrap.
+    pub async fn change_password(
+        &self,
+        ark_session: &ArkSession,
+        new_password: &str,
+    ) -> SyncResult<()> {
+        if !ark_session.is_active() {
+            return Err(SyncError::VaultLocked);
+        }
+        let user_id = self.stored_session().await?.user_id;
+        let (client, registration_request) =
+            ClientRegistration::start(new_password.as_bytes()).map_err(opaque_failure)?;
+
+        let started = self
+            .call(
+                &PasswordStart,
+                &PasswordStartRequest {
+                    registration_request,
+                },
+            )
+            .await?;
+        let finish = client
+            .finish(new_password.as_bytes(), started.registration_response)
+            .map_err(|error| SyncError::invalid_response(error.to_string()))?;
+        let wrapped_ark = wrap_for_server(ark_session, &finish.export_key, user_id)?;
+
+        self.call(
+            &PasswordFinish,
+            &PasswordFinishRequest {
+                registration_upload: finish.upload,
+                wrapped_ark,
+            },
+        )
+        .await
+    }
+
     /// Creates an account holding a server-wrapped copy of `ark_session`'s ARK, and signs in.
     ///
     /// `user_id` must be the local account's id: the wrapped ARK is bound to it, and `ark_session`
@@ -160,13 +199,9 @@ impl SyncClient {
             .finish(password.as_bytes(), started.registration_response)
             .map_err(|error| SyncError::invalid_response(error.to_string()))?;
 
-        let wrapped_ark = ark_session
-            .wrap_for_server(&finish.export_key, user_id)
-            .map_err(|error| match error {
-                ArkSessionError::Locked => SyncError::VaultLocked,
-                other => internal_failure(other),
-            })?;
-        let key_bundle = KeyBundle { wrapped_ark };
+        let key_bundle = KeyBundle {
+            wrapped_ark: wrap_for_server(ark_session, &finish.export_key, user_id)?,
+        };
 
         let sent_at = self.clock.now_secs();
         let response = self
@@ -358,6 +393,19 @@ impl SyncClient {
 
 fn is_reattached(session: &Session, claimed: Option<DeviceId>) -> bool {
     claimed == Some(session.device_id)
+}
+
+fn wrap_for_server(
+    ark_session: &ArkSession,
+    export_key: &ExportKey,
+    user_id: UserId,
+) -> SyncResult<Sealed<AccountRootKey>> {
+    ark_session
+        .wrap_for_server(export_key, user_id)
+        .map_err(|error| match error {
+            ArkSessionError::Locked => SyncError::VaultLocked,
+            other => internal_failure(other),
+        })
 }
 
 fn internal_failure(error: impl std::fmt::Display) -> SyncError {

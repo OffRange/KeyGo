@@ -8,11 +8,15 @@ import androidx.lifecycle.viewModelScope
 import de.davis.keygo.core.identity.domain.model.ChangePasswordError
 import de.davis.keygo.core.identity.domain.model.Reauthentication
 import de.davis.keygo.core.identity.domain.model.UnlockableByBiometricsResult
-import de.davis.keygo.core.identity.domain.usecase.ChangePasswordUseCase
 import de.davis.keygo.core.identity.domain.usecase.UnlockableByBiometricsUseCase
 import de.davis.keygo.core.item.domain.estimator.PasswordStrengthEstimator
 import de.davis.keygo.core.item.domain.model.PasswordScore
 import de.davis.keygo.core.security.domain.Session
+import de.davis.keygo.core.sync.domain.model.ChangeAccountPasswordError
+import de.davis.keygo.core.sync.domain.model.ServerLink
+import de.davis.keygo.core.sync.domain.model.SyncError
+import de.davis.keygo.core.sync.domain.repository.ServerLinkRepository
+import de.davis.keygo.core.sync.domain.usecase.ChangeAccountPasswordUseCase
 import de.davis.keygo.core.ui.model.UiFieldError
 import de.davis.keygo.core.util.onFailure
 import de.davis.keygo.core.util.onSuccess
@@ -38,8 +42,9 @@ import kotlin.time.Duration.Companion.milliseconds
 internal class ChangePasswordViewModel(
     private val unlockableByBiometrics: UnlockableByBiometricsUseCase,
     private val passwordStrengthEstimator: PasswordStrengthEstimator,
-    private val changePassword: ChangePasswordUseCase,
+    private val changePassword: ChangeAccountPasswordUseCase,
     private val session: Session,
+    private val serverLinkRepository: ServerLinkRepository,
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(ChangePasswordState())
@@ -73,6 +78,13 @@ internal class ChangePasswordViewModel(
         viewModelScope.launch {
             session.isActive.filter { !it }.collect { clearSensitiveFields() }
         }
+        viewModelScope.launch {
+            serverLinkRepository.observeLink().collect { link ->
+                _state.update {
+                    it.copy(linkedServer = (link as? ServerLink.Connected)?.authority)
+                }
+            }
+        }
     }
 
     private fun resolveBiometricAvailability() {
@@ -98,6 +110,8 @@ internal class ChangePasswordViewModel(
                 currentPasswordError = null,
                 newPasswordError = null,
                 confirmPasswordError = null,
+                serverError = null,
+                onlyServerChanged = false,
             )
         }
         if (new.isBlank()) {
@@ -132,7 +146,20 @@ internal class ChangePasswordViewModel(
         }
     }
 
-    private fun handleFailure(error: ChangePasswordError) {
+    private fun handleFailure(error: ChangeAccountPasswordError) {
+        when (error) {
+            is ChangeAccountPasswordError.Local -> handleLocalFailure(error.error)
+            // The step-up prompt was dismissed, so nothing is worth saying.
+            ChangeAccountPasswordError.Server(SyncError.StepUpCancelled) -> Unit
+            is ChangeAccountPasswordError.Server ->
+                _state.update { it.copy(serverError = error.error) }
+
+            is ChangeAccountPasswordError.OnlyServerChanged ->
+                _state.update { it.copy(onlyServerChanged = true) }
+        }
+    }
+
+    private fun handleLocalFailure(error: ChangePasswordError) {
         when (error) {
             ChangePasswordError.IncorrectPassword ->
                 _state.update { it.copy(currentPasswordError = UiFieldError.Incorrect) }

@@ -458,6 +458,21 @@ impl SyncClient {
         detached(async move { self.inner.step_up(&password).await }).await
     }
 
+    /// Needs a fresh sign-in; see the core `SyncClient::change_password`.
+    pub async fn change_password(
+        self: Arc<Self>,
+        ark_session: Arc<ArkSession>,
+        new_password: String,
+    ) -> Result<(), SyncError> {
+        let new_password = Zeroizing::new(new_password);
+        detached(async move {
+            self.inner
+                .change_password(&ark_session.session, &new_password)
+                .await
+        })
+        .await
+    }
+
     pub async fn devices(self: Arc<Self>) -> Result<Vec<SyncDevice>, SyncError> {
         let devices = detached(async move { self.inner.devices().await }).await?;
         Ok(devices.into_iter().map(SyncDevice::from).collect())

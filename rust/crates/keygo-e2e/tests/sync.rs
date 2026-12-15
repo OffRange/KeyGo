@@ -367,6 +367,117 @@ async fn deleted_account_cannot_sign_in_and_frees_the_username(db: PgPool) {
     register(&newcomer, &ark_session, user_id, "ada").await;
 }
 
+const NEW_PASSWORD: &str = "a brand new password";
+
+#[sqlx::test(migrations = "../keygo-server/migrations")]
+async fn changed_password_signs_in_and_unlocks_the_same_vault(db: PgPool) {
+    let (client, _, state) = signed_out(&db);
+    let (ark_session, user_id) = local_account();
+    register(&client, &ark_session, user_id, "ada").await;
+
+    client
+        .change_password(&ark_session, NEW_PASSWORD)
+        .await
+        .unwrap();
+
+    let (fresh, _) = client_of(&state);
+    let locked = ArkSession::new();
+    assert_eq!(
+        fresh
+            .login(&locked, "ada".into(), password(), testing::device_info())
+            .await
+            .unwrap_err(),
+        SyncError::InvalidCredentials,
+    );
+    let account = fresh
+        .login(&locked, "ada".into(), NEW_PASSWORD, testing::device_info())
+        .await
+        .unwrap();
+    assert_eq!(account.user_id, user_id);
+    assert_eq!(
+        locked.export_ark().unwrap(),
+        ark_session.export_ark().unwrap()
+    );
+}
+
+#[sqlx::test(migrations = "../keygo-server/migrations")]
+async fn changing_the_password_signs_out_only_the_other_devices(db: PgPool) {
+    let (client, _, state) = signed_out(&db);
+    let (ark_session, user_id) = local_account();
+    register(&client, &ark_session, user_id, "ada").await;
+    let (other, other_store) = client_of(&state);
+    other
+        .login(
+            &ArkSession::new(),
+            "ada".into(),
+            password(),
+            testing::device_info(),
+        )
+        .await
+        .unwrap();
+
+    client
+        .change_password(&ark_session, NEW_PASSWORD)
+        .await
+        .unwrap();
+
+    client.devices().await.unwrap();
+    assert_eq!(
+        other.devices().await.unwrap_err(),
+        SyncError::SignedOut {
+            reason: Some(RevokeReason::PasswordChanged),
+        },
+    );
+    assert_eq!(other_store.current_refresh_token(), None);
+}
+
+#[sqlx::test(migrations = "../keygo-server/migrations")]
+async fn stale_session_steps_up_before_changing_the_password(db: PgPool) {
+    let h = harness(&db).await;
+    let ark_session = ArkSession::new();
+    ark_session.create_account(password()).unwrap();
+    sqlx::query("update sessions set auth_time = to_timestamp($1) where device_id = $2")
+        .bind((SystemClock.now_secs() - 301) as f64)
+        .bind(h.device_id.as_uuid())
+        .execute(&db)
+        .await
+        .unwrap();
+
+    assert_eq!(
+        h.client
+            .change_password(&ark_session, NEW_PASSWORD)
+            .await
+            .unwrap_err(),
+        SyncError::FreshAuthRequired,
+    );
+
+    h.client.step_up(password()).await.unwrap();
+    h.client
+        .change_password(&ark_session, NEW_PASSWORD)
+        .await
+        .unwrap();
+    assert_eq!(
+        h.client.step_up(password()).await.unwrap_err(),
+        SyncError::InvalidCredentials,
+    );
+    h.client.step_up(NEW_PASSWORD).await.unwrap();
+}
+
+#[sqlx::test(migrations = "../keygo-server/migrations")]
+async fn locked_vault_keeps_the_password(db: PgPool) {
+    let h = harness(&db).await;
+
+    assert_eq!(
+        h.client
+            .change_password(&ArkSession::new(), NEW_PASSWORD)
+            .await
+            .unwrap_err(),
+        SyncError::VaultLocked,
+    );
+
+    h.client.step_up(password()).await.unwrap();
+}
+
 #[sqlx::test(migrations = "../keygo-server/migrations")]
 async fn register_signs_the_device_in(db: PgPool) {
     let (client, store, _) = signed_out(&db);
