@@ -1,0 +1,105 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "extends": [
+    "config:recommended",
+    "group:monorepos",
+    "group:recommended",
+    ":semanticCommits",
+    ":semanticCommitTypeAll(chore)",
+    "schedule:weekly"
+  ],
+  "timezone": "Europe/Berlin",
+  "labels": [
+    "dependencies"
+  ],
+  "dependencyDashboard": {
+    "enabled": true
+  },
+  "vulnerabilityAlerts": {
+    "enabled": true,
+    "labels": [
+      "security",
+      "dependencies"
+    ],
+    "minimumReleaseAge": "0 days"
+  },
+  "lockFileMaintenance": {
+    "enabled": true,
+    "schedule": [
+      "before 6am on monday"
+    ]
+  },
+  "ignorePaths": [
+    "**/node_modules/**",
+    "**/build/**",
+    "**/target/**"
+  ],
+  "packageRules": [
+    {
+      "description": "Group Kotlin, KSP, and Compose tooling",
+      "matchManagers": [
+        "gradle"
+      ],
+      "matchPackageNames": [
+        "/^org\\.jetbrains\\.kotlin/",
+        "/^com\\.google\\.devtools\\.ksp/",
+        "/^androidx\\.compose([.:])/"
+      ],
+      "groupName": "kotlin-compose-ksp",
+      "semanticCommitScope": "build"
+    },
+    {
+      "description": "Group non-Compose AndroidX dependencies",
+      "matchDatasources": [
+        "maven"
+      ],
+      "matchPackageNames": [
+        "/^androidx\\./",
+        "!/^androidx\\.compose[.:]/"
+      ],
+      "groupName": "androidx",
+      "semanticCommitScope": "deps"
+    },
+    {
+      "description": "Group Rust dependencies",
+      "matchManagers": [
+        "cargo"
+      ],
+      "groupName": "rust-crates",
+      "semanticCommitScope": "rust"
+    },
+    {
+      "description": "Keep Rust toolchain updates separate",
+      "matchManagers": [
+        "rust-toolchain"
+      ],
+      "semanticCommitScope": "rust"
+    },
+    {
+      "description": "Group GitHub Actions updates",
+      "matchManagers": [
+        "github-actions"
+      ],
+      "groupName": "github-actions",
+      "semanticCommitScope": "ci"
+    },
+    {
+      "description": "Group Docker image updates",
+      "matchManagers": [
+        "dockerfile"
+      ],
+      "groupName": "docker-images",
+      "semanticCommitScope": "ci"
+    },
+    {
+      "description": "Give major updates a seven-day cooldown",
+      "matchUpdateTypes": [
+        "major"
+      ],
+      "minimumReleaseAge": "7 days",
+      "addLabels": [
+        "major-update"
+      ]
+    }
+  ]
+}
