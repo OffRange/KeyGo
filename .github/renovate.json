@@ -48,6 +48,13 @@
   ],
   "packageRules": [
     {
+      "description": "Not a dependency: the Gradle parser reads abiFilters' setOf(\"armeabi-v7a\", \"arm64-v8a\", \"x86_64\") in core/rust as group, name and version",
+      "matchPackageNames": [
+        "armeabi-v7a:arm64-v8a"
+      ],
+      "enabled": false
+    },
+    {
       "description": "All Android and Gradle updates in one PR",
       "matchManagers": [
         "gradle",
