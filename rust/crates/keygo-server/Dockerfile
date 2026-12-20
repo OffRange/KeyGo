@@ -1,7 +1,5 @@
-FROM rust:1.98.0-alpine AS build
+FROM rust:1.100.0-alpine AS build
 WORKDIR /app
-# Bypass rust-toolchain.toml so rustup doesn't fetch the Android targets
-ENV RUSTUP_TOOLCHAIN=1.98.0
 COPY . .
 RUN --mount=type=cache,target=/usr/local/cargo/registry \
     --mount=type=cache,target=/app/target \

@@ -1,0 +1,139 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "extends": [
+    "config:recommended",
+    ":semanticCommits",
+    ":semanticCommitTypeAll(chore)",
+    "schedule:weekly",
+    "helpers:pinGitHubActionDigests",
+    "security:minimumReleaseAgeCrate"
+  ],
+  "timezone": "Europe/Berlin",
+  "labels": [
+    "dependencies"
+  ],
+  "minimumReleaseAge": "3 days",
+  "vulnerabilityAlerts": {
+    "labels": [
+      "security",
+      "dependencies"
+    ]
+  },
+  "lockFileMaintenance": {
+    "enabled": true
+  },
+  "customManagers": [
+    {
+      "description": "sqlx-cli installed by CI",
+      "customType": "regex",
+      "managerFilePatterns": [
+        "/^\\.github/workflows/.+\\.ya?ml$/"
+      ],
+      "matchStrings": [
+        "cargo install (?<depName>sqlx-cli)@(?<currentValue>\\S+)"
+      ],
+      "datasourceTemplate": "crate"
+    },
+    {
+      "description": "Dev Postgres image, both the default and its line in the help text",
+      "customType": "regex",
+      "managerFilePatterns": [
+        "/^rust/Makefile$/"
+      ],
+      "matchStrings": [
+        "DB_IMAGE\\s*\\?=\\s*(?<depName>postgres):(?<currentValue>\\S+)"
+      ],
+      "datasourceTemplate": "docker"
+    }
+  ],
+  "packageRules": [
+    {
+      "description": "All Android and Gradle updates in one PR",
+      "matchManagers": [
+        "gradle",
+        "gradle-wrapper"
+      ],
+      "groupName": "android"
+    },
+    {
+      "description": "Kotlin compiler plugins are built against one Kotlin version and ship after it, so their bumps share one PR, held back long enough for the plugins to catch up",
+      "matchManagers": [
+        "gradle"
+      ],
+      "matchPackageNames": [
+        "/^org\\.jetbrains\\.kotlin[.:]/",
+        "/^com\\.google\\.devtools\\.ksp/",
+        "/^io\\.insert-koin[.:].*compiler/"
+      ],
+      "minimumReleaseAge": "14 days",
+      "groupName": "kotlin"
+    },
+    {
+      "description": "All Rust crates in one PR",
+      "matchManagers": [
+        "cargo"
+      ],
+      "groupName": "rust-crates"
+    },
+    {
+      "description": "All GitHub Actions in one PR",
+      "matchManagers": [
+        "github-actions"
+      ],
+      "groupName": "github-actions"
+    },
+    {
+      "description": "sqlx and the sqlx-cli that checks the committed .sqlx data must move together",
+      "matchPackageNames": [
+        "sqlx",
+        "sqlx-cli"
+      ],
+      "groupName": "sqlx"
+    },
+    {
+      "description": "sha2, rand_core and voprf must match the versions opaque-ke builds on, and hkdf shares sha2, so all of them move as one",
+      "matchFileNames": [
+        "rust/crates/keygo-opaque/Cargo.toml"
+      ],
+      "separateMajorMinor": false,
+      "groupName": "keygo-opaque"
+    },
+    {
+      "description": "A breaking bump in this crate only builds once opaque-ke supports it, so they collect on one branch whose PR opens when CI passes (ci.yaml runs on that branch)",
+      "matchFileNames": [
+        "rust/crates/keygo-opaque/Cargo.toml"
+      ],
+      "matchUpdateTypes": [
+        "major",
+        "minor"
+      ],
+      "groupName": "keygo-opaque-breaking",
+      "prCreation": "status-success"
+    },
+    {
+      "description": "The toolchain file and the server image must use the same Rust version",
+      "matchManagers": [
+        "rust-toolchain",
+        "dockerfile"
+      ],
+      "matchPackageNames": [
+        "rust"
+      ],
+      "groupName": "rust-toolchain"
+    },
+    {
+      "description": "A new Postgres major needs a manual data migration on every self-hosted server",
+      "matchDatasources": [
+        "docker"
+      ],
+      "matchPackageNames": [
+        "postgres"
+      ],
+      "matchUpdateTypes": [
+        "major"
+      ],
+      "groupName": "postgres",
+      "dependencyDashboardApproval": true
+    }
+  ]
+}
