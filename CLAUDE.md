@@ -34,7 +34,7 @@ make -C rust migration name=<desc>     # Add a sqlx migration
 
 ## Tech Stack
 
-Kotlin 2.3.20 · AGP 9.2.1 · JVM 17 · Compile SDK 37 · Min SDK 26
+Kotlin · AGP (versions in `gradle/libs.versions.toml`) · JVM 17 · Compile SDK 37 · Min SDK 26
 
 ## Project Structure
 
