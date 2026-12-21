@@ -28,7 +28,7 @@ passkey-authenticator = { version = "0.6.0", features = ["tokio"] }
 passkey-types = { version = "0.6.0", features = ["serialize_bytes_as_base64_string"] }
 
 csv = "1.4.0"
-email_address = "0.2.9"
+email_address = "0.3.0"
 subtle = "2.6"
 totp-rs = { version = "6.0.0", features = ["otpauth", "zeroize"] }
 url = "2.5.8"
