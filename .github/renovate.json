@@ -33,7 +33,8 @@
       "matchStrings": [
         "cargo install (?<depName>sqlx-cli)@(?<currentValue>\\S+)"
       ],
-      "datasourceTemplate": "crate"
+      "datasourceTemplate": "crate",
+      "versioningTemplate": "semver"
     },
     {
       "description": "Dev Postgres image, both the default and its line in the help text",
@@ -109,6 +110,7 @@
         "sqlx",
         "sqlx-cli"
       ],
+      "separateMajorMinor": false,
       "groupName": "sqlx"
     },
     {
@@ -132,7 +134,7 @@
       "prCreation": "status-success"
     },
     {
-      "description": "The toolchain file and the server image must use the same Rust version",
+      "description": "The toolchain file and the server image must use the same Rust version, so the branch always carries both and its PR opens once the toolchain is old enough",
       "matchManagers": [
         "rust-toolchain",
         "dockerfile"
@@ -140,7 +142,19 @@
       "matchPackageNames": [
         "rust"
       ],
-      "groupName": "rust-toolchain"
+      "groupName": "rust-toolchain",
+      "internalChecksFilter": "none",
+      "prCreation": "not-pending"
+    },
+    {
+      "description": "Docker Hub re-stamps the current rust tag on every rebuild until the next release, so its age never counts from the release; the toolchain's age check covers the version",
+      "matchDatasources": [
+        "docker"
+      ],
+      "matchPackageNames": [
+        "rust"
+      ],
+      "minimumReleaseAge": null
     },
     {
       "description": "A new Postgres major needs a manual data migration on every self-hosted server",
@@ -157,11 +171,12 @@
       "dependencyDashboardApproval": true
     },
     {
-      "description": "One lock file maintenance PR; otherwise it takes each matching group's name and splits per group. Must stay last",
+      "description": "One lock file maintenance PR; otherwise it takes each matching group's name and splits per group. Cargo picks its versions, so it has no release age and would stay pending forever. Must stay last",
       "matchUpdateTypes": [
         "lockFileMaintenance"
       ],
-      "groupName": "lock file maintenance"
+      "groupName": "lock file maintenance",
+      "minimumReleaseAge": null
     }
   ]
 }
