@@ -18,6 +18,10 @@ dependencies {
 
 gradlePlugin {
     plugins {
+        register("androidapplication") {
+            id = "keygo.android.application"
+            implementationClass = "AndroidApplicationConventionPlugin"
+        }
         register("androidlibrary") {
             id = "keygo.android.library"
             implementationClass = "AndroidLibraryConventionPlugin"
