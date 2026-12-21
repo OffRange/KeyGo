@@ -1,6 +1,5 @@
 package de.davis.keygo.feature.list_screen.presentation
 
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.SearchBarDefaults
 import androidx.compose.material3.SearchBarScrollBehavior
 import androidx.compose.material3.SearchBarValue
@@ -29,7 +28,6 @@ sealed interface NoItemStrategy {
     object ShowMessage : NoItemStrategy
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ItemListScreen(
     onItemClick: (ItemId) -> Unit,

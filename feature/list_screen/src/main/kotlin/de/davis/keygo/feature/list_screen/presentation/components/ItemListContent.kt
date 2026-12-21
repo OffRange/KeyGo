@@ -304,12 +304,10 @@ internal fun ItemListContent(
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 private suspend fun SearchBarScrollState.reveal() {
     if (scrollOffset != 0f) animate(scrollOffset, 0f) { value, _ -> scrollOffset = value }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Preview
 @Composable
 private fun ItemListContentPreview() {
