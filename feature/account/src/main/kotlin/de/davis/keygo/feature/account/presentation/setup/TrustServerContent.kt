@@ -1,7 +1,6 @@
 package de.davis.keygo.feature.account.presentation.setup
 
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalGridApi
 import androidx.compose.foundation.layout.Grid
 import androidx.compose.foundation.layout.GridTrackSize
 import androidx.compose.foundation.layout.Spacer
@@ -101,7 +100,6 @@ private fun ServerHeader(serverHost: String) {
     }
 }
 
-@OptIn(ExperimentalGridApi::class)
 @Composable
 private fun ServerDetails(
     serverUrl: String,
