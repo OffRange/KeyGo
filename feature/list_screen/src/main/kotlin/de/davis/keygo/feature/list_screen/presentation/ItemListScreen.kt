@@ -3,6 +3,7 @@ package de.davis.keygo.feature.list_screen.presentation
 import androidx.compose.material3.SearchBarDefaults
 import androidx.compose.material3.SearchBarScrollBehavior
 import androidx.compose.material3.SearchBarValue
+import androidx.compose.material3.rememberContainedSearchBarState
 import androidx.compose.material3.rememberSearchBarState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -87,7 +88,9 @@ fun ItemListScreen(
     }
 
 
-    val searchBarState = rememberSearchBarState()
+    val searchBarState =
+        if (dockedSearchResults) rememberSearchBarState()
+        else rememberContainedSearchBarState()
 
     // In case the user types something, but does not submit the search, we rollback to the last
     // submitted search query.

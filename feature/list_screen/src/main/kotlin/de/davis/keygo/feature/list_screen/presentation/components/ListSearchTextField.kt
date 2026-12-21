@@ -16,6 +16,7 @@ import androidx.compose.material3.SearchBarDefaults
 import androidx.compose.material3.SearchBarState
 import androidx.compose.material3.SearchBarValue
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextFieldColors
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
@@ -38,6 +39,7 @@ import kotlinx.coroutines.launch
 internal fun ListSearchTextField(
     searchTextFieldState: TextFieldState,
     searchBarState: SearchBarState,
+    colors: TextFieldColors,
     uiState: ListItemState,
     onSubmitQuery: () -> Unit,
     onClearQuery: () -> Unit,
@@ -66,6 +68,7 @@ internal fun ListSearchTextField(
             .focusProperties {
                 canFocus = allowFocus
             },
+        colors = colors,
         leadingIcon = {
             AnimatedContent(
                 targetState = !uiState.hasSearchQuery && searchBarState.targetValue == SearchBarValue.Collapsed

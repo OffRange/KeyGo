@@ -14,8 +14,8 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.material3.AppBarWithSearch
-import androidx.compose.material3.ExpandedDockedSearchBar
-import androidx.compose.material3.ExpandedFullScreenSearchBar
+import androidx.compose.material3.ExpandedDockedSearchBarWithGap
+import androidx.compose.material3.ExpandedFullScreenContainedSearchBar
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.MaterialTheme
@@ -27,7 +27,7 @@ import androidx.compose.material3.SearchBarState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberSearchBarState
+import androidx.compose.material3.rememberContainedSearchBarState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
@@ -100,10 +100,17 @@ internal fun ItemListContent(
     modifier: Modifier = Modifier,
     collapsesNavigationBar: Boolean = false,
 ) {
+    val appBarWithSearchColors = SearchBarDefaults.appBarWithSearchColors(
+        searchBarColors =
+            if (dockedSearchResults) SearchBarDefaults.colors()
+            else SearchBarDefaults.containedColors(state = searchBarState),
+    )
+
     val searchInputField = @Composable {
         ListSearchTextField(
             searchTextFieldState = searchTextFieldState,
             searchBarState = searchBarState,
+            colors = appBarWithSearchColors.searchBarColors.inputFieldColors,
             uiState = uiState,
             onSubmitQuery = onSubmitQuery,
             onClearQuery = onClearQuery,
@@ -150,7 +157,8 @@ internal fun ItemListContent(
                 AppBarWithSearch(
                     state = searchBarState,
                     inputField = searchInputField,
-                    scrollBehavior = scrollBehavior
+                    colors = appBarWithSearchColors,
+                    scrollBehavior = scrollBehavior,
                 )
 
             val searchResultContent: @Composable ColumnScope.() -> Unit = {
@@ -168,16 +176,17 @@ internal fun ItemListContent(
                 )
             }
             when (dockedSearchResults) {
-                true -> ExpandedDockedSearchBar(
+                true -> ExpandedDockedSearchBarWithGap(
                     state = searchBarState,
                     inputField = searchInputField,
-                    content = searchResultContent
+                    content = searchResultContent,
                 )
 
-                false -> ExpandedFullScreenSearchBar(
+                false -> ExpandedFullScreenContainedSearchBar(
                     state = searchBarState,
                     inputField = searchInputField,
-                    content = searchResultContent
+                    colors = appBarWithSearchColors.searchBarColors,
+                    content = searchResultContent,
                 )
             }
         }
@@ -353,7 +362,7 @@ private fun ItemListContentPreview() {
 
             ItemListContent(
                 uiState = uiState,
-                searchBarState = rememberSearchBarState(),
+                searchBarState = rememberContainedSearchBarState(),
                 searchTextFieldState = searchTextFieldState,
                 filterBottomSheetState = filterBottomSheetState,
                 dockedSearchResults = false,
