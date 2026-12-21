@@ -39,13 +39,12 @@ dependencies {
 
 }
 
-val buildRust by tasks.register<Exec>("buildRust") {
+val buildRust = tasks.register<Exec>("buildRust") {
     group = "build"
     description = "Build Rust library"
 
-    onlyIf {
-        providers.gradleProperty("rust.compile").getOrElse("true").toBoolean()
-    }
+    val rustCompile = providers.gradleProperty("rust.compile").map(String::toBoolean).orElse(true)
+    onlyIf { rustCompile.get() }
 
     workingDir = rootDir.resolve("rust")
 
