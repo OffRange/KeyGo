@@ -80,7 +80,7 @@ fun PasswordConfirmDialog(
                     label = { Text(text = stringResource(R.string.step_up_password)) },
                     isError = error != null,
                     textObfuscationMode =
-                        if (hidden) TextObfuscationMode.RevealLastTyped
+                        if (hidden) TextObfuscationMode.System
                         else TextObfuscationMode.Visible,
                     trailingIcon = {
                         VisibilityButton(isHidden = hidden, onClick = { hidden = !hidden })

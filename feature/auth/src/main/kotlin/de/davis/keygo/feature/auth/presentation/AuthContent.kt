@@ -236,7 +236,7 @@ private fun InteractableAuthContent(
                                 { Text(it.error) }
                             },
                             textObfuscationMode = when {
-                                passwordHidden -> TextObfuscationMode.RevealLastTyped
+                                passwordHidden -> TextObfuscationMode.System
                                 else -> TextObfuscationMode.Visible
                             },
                             trailingIcon = {

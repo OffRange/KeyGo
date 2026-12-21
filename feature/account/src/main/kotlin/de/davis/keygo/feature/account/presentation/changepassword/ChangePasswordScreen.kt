@@ -223,7 +223,7 @@ internal fun ChangePasswordContent(
 }
 
 private fun obfuscation(hidden: Boolean): TextObfuscationMode =
-    if (hidden) TextObfuscationMode.RevealLastTyped else TextObfuscationMode.Visible
+    if (hidden) TextObfuscationMode.System else TextObfuscationMode.Visible
 
 @Composable
 private fun CurrentPasswordField(

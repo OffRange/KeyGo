@@ -53,7 +53,7 @@ internal fun ProvidePassphraseContent(
             supportingText = if (isError) {
                 { Text(text = stringResource(R.string.import_passphrase_error)) }
             } else null,
-            textObfuscationMode = if (hidden) TextObfuscationMode.RevealLastTyped
+            textObfuscationMode = if (hidden) TextObfuscationMode.System
             else TextObfuscationMode.Visible,
             trailingIcon = {
                 VisibilityButton(isHidden = hidden, onClick = { hidden = !hidden })
