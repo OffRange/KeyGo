@@ -6,7 +6,7 @@ RUN --mount=type=cache,target=/usr/local/cargo/registry \
     cargo build --release --locked -p keygo-server \
  && cp target/release/keygo-server /keygo-server
 
-FROM alpine:3.24
+FROM alpine:3.25
 RUN addgroup -S -g 10001 keygo && \
     adduser -S -D -H -u 10001 -G keygo keygo && \
     install -d -m 700 -o keygo -g keygo /run/secrets
