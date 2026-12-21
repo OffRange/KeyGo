@@ -1,4 +1,4 @@
-FROM rust:1.100.0-alpine AS build
+FROM rust:1.100.1-alpine AS build
 WORKDIR /app
 COPY . .
 RUN --mount=type=cache,target=/usr/local/cargo/registry \
