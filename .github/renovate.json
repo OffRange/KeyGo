@@ -55,6 +55,19 @@
       "enabled": false
     },
     {
+      "description": "Maven Central rate-limits the hosted Renovate, so Google's mirror of Central is asked too; a lookup only fails if both refuse",
+      "matchDatasources": [
+        "maven"
+      ],
+      "registryUrls": [
+        "https://dl.google.com/android/maven2/",
+        "https://maven-central.storage-download.googleapis.com/maven2/",
+        "https://repo.maven.apache.org/maven2/",
+        "https://plugins.gradle.org/m2/",
+        "https://jitpack.io/"
+      ]
+    },
+    {
       "description": "All Android and Gradle updates in one PR",
       "matchManagers": [
         "gradle",
