@@ -142,7 +142,7 @@ jobs:
       # Offline builds never see the schema, so a migration that changes a queried column would
       # still compile against stale .sqlx data. Recompute it against the migrated database instead.
       - name: Install sqlx-cli
-        run: cargo install sqlx-cli@0.9.0 --locked --no-default-features --features postgres
+        run: cargo install sqlx-cli@0.9.1 --locked --no-default-features --features postgres
       - name: Check committed sqlx query data
         working-directory: ./rust/crates/keygo-server
         run: |
