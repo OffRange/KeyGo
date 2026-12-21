@@ -1,6 +1,3 @@
 [alias]
 # `-p`, not `--bin`: `--bin` selects the whole workspace, which turns on keygo-core's crypto feature.
 serve = "run -p keygo-server -- serve"
-
-[registry]
-global-min-publish-age = "3 days"
