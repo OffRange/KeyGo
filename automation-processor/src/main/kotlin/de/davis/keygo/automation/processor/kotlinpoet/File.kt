@@ -19,7 +19,6 @@ class FileBuilder(
     }
 }
 
-@KotlinPoetDsl
 fun file(
     codeGenerator: CodeGenerator,
     className: ClassName,

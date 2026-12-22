@@ -1,5 +1,5 @@
 [versions]
-compileSdk = "37.1"
+compileSdk = "37.2"
 minSdk = "26"
 
 agp = "9.5.3"
@@ -21,7 +21,7 @@ lifecycleRuntimeKtx = "2.11.1"
 activityCompose = "1.13.1"
 composeBom = "2026.12.00"
 mockk = "1.14.13"
-semver = "0.2.6"
+semver = "0.3.0"
 koinBOM = "4.2.2"
 koin-plugin = "1.2.1"
 room3 = "3.0.3"

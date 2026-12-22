@@ -19,7 +19,6 @@ class DataClassBuilder(
     fun build() = dataClassBuilder.build()
 }
 
-@KotlinPoetDsl
 fun FileBuilder.dataClass(name: ClassName, builder: DataClassBuilder.() -> Unit) {
     val dataClassBuilder = DataClassBuilder(name)
     dataClassBuilder.builder()

@@ -99,9 +99,6 @@ fun VaultDeletionDialogContent(
             colors = ListItemDefaults.colors(
                 containerColor = AlertDialogDefaults.containerColor,
             ),
-            headlineContent = {
-                Text(text = vaultState.vaultMetadata.name)
-            },
             supportingContent = {
                 Text(
                     text = pluralStringResource(
@@ -118,7 +115,9 @@ fun VaultDeletionDialogContent(
                 )
             },
             modifier = Modifier.fillMaxWidth()
-        )
+        ) {
+            Text(text = vaultState.vaultMetadata.name)
+        }
 
         val rawHtml = pluralStringResource(
             R.plurals.delete_vault_warning,
