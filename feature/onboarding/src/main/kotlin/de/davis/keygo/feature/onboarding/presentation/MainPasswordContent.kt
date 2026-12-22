@@ -89,7 +89,7 @@ internal fun MainPasswordContent(
                     forceCompact = !it.hasFocus
                 },
             label = { Text(text = stringResource(R.string.main_password_label)) },
-            textObfuscationMode = if (passwordHidden) TextObfuscationMode.RevealLastTyped
+            textObfuscationMode = if (passwordHidden) TextObfuscationMode.System
             else TextObfuscationMode.Visible,
             trailingIcon = {
                 VisibilityButton(
@@ -118,7 +118,7 @@ internal fun MainPasswordContent(
             state = state.confirmPasswordTextFieldState,
             modifier = Modifier.fillMaxWidth(),
             label = { Text(text = stringResource(R.string.confirm_main_password_label)) },
-            textObfuscationMode = if (confirmPasswordHidden) TextObfuscationMode.RevealLastTyped
+            textObfuscationMode = if (confirmPasswordHidden) TextObfuscationMode.System
             else TextObfuscationMode.Visible,
             trailingIcon = {
                 VisibilityButton(

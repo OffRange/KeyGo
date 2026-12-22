@@ -88,7 +88,7 @@ fun KeyGoFormField(
                     placeholder = placeholder,
                     prefix = prefix,
                     textObfuscationMode = if (passwordHidden) {
-                        TextObfuscationMode.RevealLastTyped
+                        TextObfuscationMode.System
                     } else {
                         TextObfuscationMode.Visible
                     },

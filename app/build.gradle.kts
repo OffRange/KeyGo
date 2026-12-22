@@ -1,9 +1,8 @@
 import de.davis.gradle.plugin.versioning.versionedBy
 import io.github.z4kn4fein.semver.Version
-import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 plugins {
-    alias(libs.plugins.android.application)
+    alias(libs.plugins.keygo.android.application)
     alias(libs.plugins.kotlin.parcelize)
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.kotlin.serialization)
@@ -21,7 +20,6 @@ versioning {
 android versionedBy versioning
 android {
     namespace = "de.davis.keygo"
-    compileSdk = libs.versions.compileSdk.get().toInt()
 
     signingConfigs {
         getByName("debug") {
@@ -48,8 +46,6 @@ android {
 
     defaultConfig {
         applicationId = "de.davis.passwordmanager"
-        minSdk = 26
-        targetSdk = libs.versions.compileSdk.get().toInt()
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -86,10 +82,6 @@ android {
             matchingFallbacks += "release"
         }
     }
-    compileOptions {
-        sourceCompatibility = JavaVersion.VERSION_17
-        targetCompatibility = JavaVersion.VERSION_17
-    }
     buildFeatures {
         compose = true
     }
@@ -110,12 +102,6 @@ android {
             dimension = "store"
             versionNameSuffix = "-fdroid"
         }
-    }
-}
-
-kotlin {
-    compilerOptions {
-        jvmTarget = JvmTarget.JVM_17
     }
 }
 

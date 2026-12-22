@@ -4,7 +4,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
-import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalIconToggleButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButtonDefaults
@@ -23,7 +22,6 @@ import de.davis.keygo.core.item.domain.model.Vault
  * Lives here rather than in a feature module because more than one flow creates vaults, and the
  * picker has to look and behave the same in all of them. Callers supply their own heading.
  */
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun VaultIconPicker(
     selected: Vault.Icon,

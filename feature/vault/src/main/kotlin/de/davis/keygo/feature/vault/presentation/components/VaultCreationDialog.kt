@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -32,7 +31,6 @@ import de.davis.keygo.feature.vault.domain.model.VaultCreationError
 import de.davis.keygo.feature.vault.presentation.model.VaultState
 
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun VaultCreationDialog(
     vaultState: VaultState.CreateOrUpdate,

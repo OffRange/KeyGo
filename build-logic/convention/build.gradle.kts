@@ -9,6 +9,12 @@ java {
     targetCompatibility = JavaVersion.VERSION_17
 }
 
+kotlin {
+    compilerOptions {
+        jvmTarget = org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17
+    }
+}
+
 dependencies {
     compileOnly(libs.android.gradlePlugin)
     compileOnly(libs.kotlin.gradlePlugin)
@@ -18,6 +24,10 @@ dependencies {
 
 gradlePlugin {
     plugins {
+        register("androidapplication") {
+            id = "keygo.android.application"
+            implementationClass = "AndroidApplicationConventionPlugin"
+        }
         register("androidlibrary") {
             id = "keygo.android.library"
             implementationClass = "AndroidLibraryConventionPlugin"

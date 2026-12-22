@@ -147,7 +147,7 @@ private fun PassphraseField(
                 contentDescription = null,
             )
         },
-        textObfuscationMode = if (hidden) TextObfuscationMode.RevealLastTyped
+        textObfuscationMode = if (hidden) TextObfuscationMode.System
         else TextObfuscationMode.Visible,
         trailingIcon = {
             VisibilityButton(

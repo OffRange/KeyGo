@@ -30,7 +30,6 @@ class EnumBuilder(
     }
 }
 
-@KotlinPoetDsl
 fun FileBuilder.enum(name: ClassName, builder: EnumBuilder.() -> Unit) {
     val enumBuilder = EnumBuilder(name)
     enumBuilder.builder()

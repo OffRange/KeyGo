@@ -20,7 +20,6 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.PushPin
-import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.ListItemShapes
@@ -78,7 +77,6 @@ data class ItemStatus(val text: String, val emphasized: Boolean)
  */
 private data class StickyAnchor(val index: Int, val top: Int)
 
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun <ID : Any> KeyGoColumn(
     items: List<KeyGoColumnItem<ID>>,
@@ -339,10 +337,8 @@ private fun Modifier.headerSize() = this.size(40.dp)
 
 private val HeaderStartPadding = 16.dp
 
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 val ItemVerticalPadding = ListItemDefaults.SegmentedGap
 
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 val GroupVerticalPadding = ListItemDefaults.SegmentedGap
 
 private val ContainerColor

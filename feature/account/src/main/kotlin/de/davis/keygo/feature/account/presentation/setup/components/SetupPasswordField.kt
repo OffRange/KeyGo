@@ -31,7 +31,7 @@ internal fun SetupPasswordField(
         state = state,
         modifier = modifier.fillMaxWidth(),
         label = label,
-        textObfuscationMode = if (passwordHidden) TextObfuscationMode.RevealLastTyped
+        textObfuscationMode = if (passwordHidden) TextObfuscationMode.System
         else TextObfuscationMode.Visible,
         enabled = enabled,
         isError = isError,

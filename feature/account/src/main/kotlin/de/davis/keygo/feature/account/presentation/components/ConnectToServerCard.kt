@@ -183,7 +183,7 @@ private val ServerButtonsConfig = FlexBoxConfig {
 // that doesn't fit in half pushes the pair onto two lines instead of truncating.
 private val HalfWidthButton = FlexConfig {
     grow(1f)
-    basis(((flexBoxMainAxisMax - ServerButtonGap.roundToPx()) / 2).toDp())
+    basis(((flexBoxMainAxisMaxPx - ServerButtonGap.roundToPx()) / 2).toDp())
 }
 
 @Preview

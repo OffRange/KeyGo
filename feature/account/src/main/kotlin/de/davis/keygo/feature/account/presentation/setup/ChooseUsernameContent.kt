@@ -11,7 +11,7 @@ import androidx.compose.foundation.text.input.TextFieldBuffer
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.insert
-import androidx.compose.foundation.text.input.maxLength
+import androidx.compose.foundation.text.input.maxLengthReject
 import androidx.compose.foundation.text.input.then
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Person
@@ -111,7 +111,7 @@ internal fun ChooseUsernameContent(
                     letterSpacing = 1.sp,
                 ),
                 inputTransformation = InviteCodeTransformation
-                    .then(InputTransformation.maxLength(INVITE_CODE_LENGTH)),
+                    .then(InputTransformation.maxLengthReject(INVITE_CODE_LENGTH)),
                 outputTransformation = InviteCodeGrouping,
                 lineLimits = TextFieldLineLimits.SingleLine,
                 keyboardOptions = KeyboardOptions(

@@ -2,7 +2,7 @@ package de.davis.keygo.feature.account.presentation.setup.transformation
 
 import androidx.compose.foundation.text.input.InputTransformation
 import androidx.compose.foundation.text.input.TextFieldBuffer
-import androidx.compose.foundation.text.input.maxLength
+import androidx.compose.foundation.text.input.maxLengthReject
 import androidx.compose.foundation.text.input.then
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -32,6 +32,6 @@ internal fun rememberUsernameInputTransformation(): InputTransformation {
     val validator = koinInject<UsernameValidator>()
     return remember(validator) {
         UsernameInputTransformation(validator::sanitize)
-            .then(InputTransformation.maxLength(validator.maxLen().toInt()))
+            .then(InputTransformation.maxLengthReject(validator.maxLen().toInt()))
     }
 }

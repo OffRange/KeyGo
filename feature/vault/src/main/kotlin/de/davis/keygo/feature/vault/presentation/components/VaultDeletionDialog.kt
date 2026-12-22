@@ -13,7 +13,6 @@ import androidx.compose.material.icons.filled.DeleteForever
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AlertDialogDefaults
 import androidx.compose.material3.Button
-import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
@@ -88,7 +87,6 @@ fun VaultDeletionDialog(
 private const val ICON_MARKER = "\uE000" // Private Use Area, won't collide with real text
 private const val ICON_ID = "vault_icon"
 
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun VaultDeletionDialogContent(
     vaultState: VaultState.Delete,
@@ -101,9 +99,6 @@ fun VaultDeletionDialogContent(
             colors = ListItemDefaults.colors(
                 containerColor = AlertDialogDefaults.containerColor,
             ),
-            headlineContent = {
-                Text(text = vaultState.vaultMetadata.name)
-            },
             supportingContent = {
                 Text(
                     text = pluralStringResource(
@@ -120,7 +115,9 @@ fun VaultDeletionDialogContent(
                 )
             },
             modifier = Modifier.fillMaxWidth()
-        )
+        ) {
+            Text(text = vaultState.vaultMetadata.name)
+        }
 
         val rawHtml = pluralStringResource(
             R.plurals.delete_vault_warning,

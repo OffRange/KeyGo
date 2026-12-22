@@ -15,7 +15,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.Button
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -43,7 +42,6 @@ import de.davis.keygo.feature.item.create.presentation.password.model.UiCharacte
 import org.koin.androidx.compose.koinViewModel
 import de.davis.keygo.core.item.R as CoreItemR
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun GeneratePasswordContent(
     onGenerated: (String) -> Unit,

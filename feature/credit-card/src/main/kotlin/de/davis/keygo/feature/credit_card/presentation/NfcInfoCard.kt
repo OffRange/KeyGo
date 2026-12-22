@@ -23,7 +23,6 @@ import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularWavyProgressIndicator
-import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -76,7 +75,6 @@ private sealed interface Indicator {
 
 private data class Action(val labelRes: Int, val icon: ImageVector, val onClick: () -> Unit)
 
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 internal fun NfcInfoCard(
     state: CardScanUiState,
@@ -180,7 +178,6 @@ private fun Modifier.animatedHeight(height: () -> Dp) = layout { measurable, con
     layout(placeable.width, h) { placeable.place(0, 0) }
 }
 
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun ScanIndicator(indicator: Indicator) {
     Box(

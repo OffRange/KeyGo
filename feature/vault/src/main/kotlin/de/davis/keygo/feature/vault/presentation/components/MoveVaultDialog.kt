@@ -174,6 +174,7 @@ private fun MoveVaultDialogContent(
 @Composable
 private fun SrcVaultRow(srcVault: VaultMetadata) {
     ListItem(
+        modifier = Modifier.fillMaxWidth(),
         leadingContent = {
             Icon(
                 imageVector = srcVault.icon.toImageVector(),
@@ -181,12 +182,10 @@ private fun SrcVaultRow(srcVault: VaultMetadata) {
             )
         },
         overlineContent = { Text(text = stringResource(R.string.source_vault)) },
-        headlineContent = { Text(text = srcVault.name) },
         colors = ListItemDefaults.colors(
             containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
         ),
-        modifier = Modifier.fillMaxWidth(),
-    )
+    ) { Text(text = srcVault.name) }
 }
 
 @Composable
