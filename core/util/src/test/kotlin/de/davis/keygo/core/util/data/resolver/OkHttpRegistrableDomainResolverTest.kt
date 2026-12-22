@@ -1,13 +1,24 @@
 package de.davis.keygo.core.util.data.resolver
 
+import okhttp3.OkHttp
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.annotation.Config
 import java.net.IDN
+import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertContains
 import kotlin.test.assertEquals
 
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34])
 class OkHttpRegistrableDomainResolverTest {
 
     private val resolver = OkHttpRegistrableDomainResolver()
+
+    @BeforeTest
+    fun setUp() = OkHttp.initialize(RuntimeEnvironment.getApplication())
 
     @Test
     fun `resolves valid domain to registrable domain`() {

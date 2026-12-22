@@ -8,6 +8,12 @@ android {
     testFixtures {
         enable = true
     }
+
+    testOptions {
+        unitTests {
+            isIncludeAndroidResources = true
+        }
+    }
 }
 
 dependencies {
@@ -16,7 +22,7 @@ dependencies {
     api(libs.androidx.datastore)
     api(libs.google.protobuf.kotlin.lite)
 
-    testImplementation(libs.okhttp.jvm)
+    testImplementation(libs.robolectric)
 
     testFixturesImplementation(libs.kotlin.test)
     testFixturesImplementation(libs.kotlinx.coroutines.core)
